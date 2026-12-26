@@ -198,7 +198,7 @@ octane run scenarios/v16/boot_sequence_accepted.story \
 ```
 
 To write the addresses only once, put them into a
-[connection profile](https://github.com/evcorehq/octane/blob/master/website/docs/concepts/profiles.md)
+[connection profile](https://github.com/evcorehq/octane/blob/main/website/docs/concepts/profiles.md)
 and use `--connection`.
 
 | Step | A story of OCPP 1.6 to try, in `scenarios/v16/` |
@@ -293,7 +293,7 @@ Read these before you write code:
 | The start of the code, to copy | [template/target.go](../template/target.go), [cmd/template-adapter/main.go](../cmd/template-adapter/main.go) |
 | Its tests, to change | [template/target_functional_test.go](../template/target_functional_test.go) |
 | Two finished adapters for a REST API: one route for each action, and one route for all of them | [evtivity/](../evtivity/doc.go), [codetics/](../codetics/doc.go) |
-| The requests of Octane, field by field | [openapi.yaml](https://raw.githubusercontent.com/evcorehq/octane/master/docs/control-contract/openapi.yaml) of the control contract |
+| The requests of Octane, field by field | [openapi.yaml](https://raw.githubusercontent.com/evcorehq/octane/main/docs/control-contract/openapi.yaml) of the control contract |
 | The rules of this repository, when you work in it | [AGENTS.md](../AGENTS.md) |
 
 Two OpenAPI files are in play. Octane's file describes the requests that the
@@ -493,7 +493,7 @@ CONTROL_LISTEN_ADDRESS=127.0.0.1:8100 MYCSMS_API_URL=http://localhost:8080 \
 Then run the check of Octane:
 
 ```sh
-go install github.com/evcorehq/octane/cmd/octane@master
+go install github.com/evcorehq/octane/cmd/octane@latest
 octane adapter check http://127.0.0.1:8100 --csms-endpoint ws://localhost:9000
 ```
 
@@ -528,11 +528,11 @@ Faults of the CSMS:  the story, the message on the wire, the section of the spec
 
 An adapter is an HTTP server with JSON bodies, so any language works. Octane
 describes the contract in an
-[OpenAPI file](https://github.com/evcorehq/octane/blob/master/docs/control-contract/openapi.yaml),
+[OpenAPI file](https://github.com/evcorehq/octane/blob/main/docs/control-contract/openapi.yaml),
 from which many tools make the server code. The reasons are in
-[ADR 0021](https://github.com/evcorehq/octane/blob/master/docs/adr/0021-control-contract.md)
+[ADR 0021](https://github.com/evcorehq/octane/blob/main/docs/adr/0021-control-contract.md)
 and
-[ADR 0031](https://github.com/evcorehq/octane/blob/master/docs/adr/0031-operator-steps-of-ocpp-2-1.md).
+[ADR 0031](https://github.com/evcorehq/octane/blob/main/docs/adr/0031-operator-steps-of-ocpp-2-1.md).
 Without package `control`, your program also has to:
 
 - decode the ids in the path: an id token may hold `/`, `?` or `%`;
