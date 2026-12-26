@@ -3,7 +3,7 @@ import json, sys, glob
 
 def read(directory):
     path = sorted(glob.glob(directory + "/*/octane.json"))[-1]
-    return {s["id"]: s for s in json.load(open(path))["stories"]}
+    return {s["testId"] + "@" + str(s.get("ocppVersion")): s for s in json.load(open(path))["stories"]}
 
 old, new = read(sys.argv[1]), read(sys.argv[2])
 count = lambda r: sum(s["status"] == "passed" for s in r.values())
@@ -13,4 +13,6 @@ for key in sorted(new):
     if a != b:
         print(key, a, "->", b)
         if b == "failed":
-            print("   ", json.dumps(new[key])[-1200:])
+            print("   ", json.dumps(new[key].get("findings"))[-900:])
+        else:
+            print("    before:", json.dumps(old.get(key, {}).get("findings"))[-500:])
