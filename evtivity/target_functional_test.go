@@ -467,6 +467,39 @@ func TestSendSecurityCommand(t *testing.T) {
 	}
 }
 
+// The password variable of OCPP 2.x goes to its own API. A request with more
+// variables is a command.
+func TestSendPasswordVariable(t *testing.T) {
+	t.Parallel()
+
+	const (
+		password = `{"component":{"name":"SecurityCtrlr"},` +
+			`"variable":{"name":"BasicAuthPassword"},"attributeValue":"ab"}`
+		command = "POST /v1/ocpp/commands/v21/SetVariables"
+		//nolint:gosec // a path
+		setPassword = "POST /v1/stations/sta_1/credentials"
+	)
+
+	for variables, request := range map[string]string{
+		password:                  setPassword,
+		password + "," + password: command,
+	} {
+		target, csms := newTarget(t, map[string]answer{
+			listStations: ok(`{"data":[{"id":"sta_1","stationId":"CP01",` +
+				`"ocppProtocol":"ocpp2.1","isOnline":true}]}`),
+			setPassword: ok(stored), command: ok(stored),
+		})
+
+		err := target.SendCommand(t.Context(), stationID, "SetVariables",
+			json.RawMessage(`{"setVariableData":[`+variables+`]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		csms.check(t, listStations, request)
+	}
+}
+
 func TestSendCommandErrors(t *testing.T) {
 	t.Parallel()
 
@@ -491,6 +524,10 @@ func TestSendCommandErrors(t *testing.T) {
 		"wrong payload": {
 			control.ErrCSMSRefused, known,
 			refusal(http.StatusBadRequest, "INVALID_PAYLOAD"),
+		},
+		"password inside another command": {
+			control.ErrNotSupported, known, refusal(http.StatusBadRequest,
+				"STATION_CREDENTIALS_ROUTE_REQUIRED"),
 		},
 		"other version": {
 			control.ErrNotSupported, known,

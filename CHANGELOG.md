@@ -25,7 +25,7 @@ with the section names of Conventional Changelog. The project follows
 - `docs/write-an-adapter.md`: the guide to write an adapter, step by step. The
   rules for an adapter in this repository are in `CONTRIBUTING.md`.
 - Package `evtivity` and the program `cmd/evtivity-adapter`: the control adapter
-  for EVtivity CSMS 0.1.56, for stations of OCPP 1.6.
+  for EVtivity CSMS 0.1.56, for stations of OCPP 1.6, 2.0.1 and 2.1.
 - Package `steve` and the program `cmd/steve-adapter`: the control adapter for
   SteVe 3.15.0, for stations of OCPP 1.6. It uses the REST API, and the web
   pages for what the API lacks.
@@ -48,7 +48,7 @@ with the section names of Conventional Changelog. The project follows
 
 - The workflow "Rig" checks the adapters for EVtivity and SteVe with
   `octane adapter check`, and runs the boot and connection stories of Octane
-  against both CSMSs.
+  against both CSMSs, for each OCPP version that they have.
 - Add the shared tooling of the evcore Go repositories: CI (lint, tests with
   the race detector, API diff), Makefile, release script, docs layout,
   AGENTS.md and the license files.
