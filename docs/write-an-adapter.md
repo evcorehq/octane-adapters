@@ -101,6 +101,26 @@ Four rules hold for each method:
 4. **Do only the step.** Do not add a command, a retry of a command or a fix
    for a wrong answer of the CSMS. The story would hide a fault of the CSMS.
 
+### What a CSMS can do that surprises you
+
+Look for each of these in your CSMS. They came up in the adapters of this
+repository:
+
+- **It locks an account after wrong passwords, or limits sign-ins.** Sign in
+  once, keep the access token, and sign in again only when the CSMS refuses the
+  token.
+- **It has more than one switch for a station.** A station can exist and still
+  wait for an approval, or stay blocked from an earlier story. Set all of them.
+- **It stops a transaction of a token that belongs to nobody.** Give each
+  accepted token a user or a driver.
+- **It looks at a token of OCPP 1.6 in several places.** OCPP 1.6 has no type
+  of a token, so a second token with the same text can win.
+- **Its search finds parts of a text.** Compare the whole id in each row.
+- **It keeps its settings in memory for some time.** Do not change a setting
+  for one story. Set it before the CSMS starts.
+- **It keeps a command for a station that is not connected.** The command would
+  reach a later story. Turn that off, and return `ErrCSMSRefused`.
+
 ### Commands
 
 Find out when your API answers: when the command is sent, or when the station
@@ -170,7 +190,25 @@ which side is wrong:
 - The CSMS got the right request and broke the spec: you found a fault of the
   CSMS. Do not change the adapter for it.
 
-## 7. Share it
+## 7. Start it with one command
+
+Add a folder `rig/mycsms/` with two files:
+
+- `compose.yaml` starts your CSMS and the adapter, with images at a fixed version
+  and test credentials only. Give each service a health check. A TLS server can
+  read its files from `.cache/rig/tls`; `rig/make-certificates.sh` lists them.
+- `rig.env` holds the addresses for stations and the stories to run.
+
+[rig/evtivity/](../rig/evtivity/compose.yaml) is an example. Then one command
+starts everything, runs the stories and stops it:
+
+```sh
+rig/run.sh mycsms
+```
+
+Add the name to the matrix in `.github/workflows/rig.yml`, so that CI runs it too.
+
+## 8. Share it
 
 Your adapter can join this repository or stay in yours. The rules are in
 [CONTRIBUTING.md](../CONTRIBUTING.md#adapters).
@@ -190,4 +228,4 @@ Without package `control`, your program also has to:
 - answer each error with the body `{"error": "<code>", "message": "<text>"}`;
 - check the bearer token, when you set one.
 
-The steps 2 to 7 are the same.
+The steps 2 to 8 are the same.

@@ -223,15 +223,19 @@ CI runs the same commands. Run `make check` before pushing.
   handler on `httptest` with a fake `Target`, and `control.Run` on a real
   listener. `citrineos/target_functional_test.go` runs the CitrineOS target
   against the fake CitrineOS of `citrineos/fake_functional_test.go`.
-  `template/target_functional_test.go` does the same for the template. The tests
-  in `cmd/` start each program and stop it.
+  `template/target_functional_test.go` and `evtivity/target_functional_test.go`
+  do the same for the template and for EVtivity. The tests in `cmd/` start each
+  program and stop it.
 - Integration tests: none. This module holds no SQL.
-- End-to-end tests: none yet. Each adapter brings a run of Octane stories
-  against its CSMS in Docker.
+- End-to-end tests: `rig/run.sh <csms>` runs Octane stories against a CSMS in
+  Docker, through its adapter. The workflow "Rig" runs the boot and connection
+  stories, on pull requests that change an adapter or the rig.
 - Fuzz targets: `FuzzHandler` in `control/fuzz_functional_test.go`, for the
   request bodies of the control contract.
 - Benchmarks: none. No path of this module is on the section 7.3 list.
-- Race tests: none yet. No state is shared across goroutines.
+- Race tests: `TestSignInOnce` in `evtivity/target_functional_test.go`. The
+  requests of an adapter share one access token.
 - Shell scripts: each script in `scripts/` has a bats test beside it
-  (`script.sh`, `script.bats`). `make test-scripts` runs them; CI does too.
+  (`script.sh`, `script.bats`). `make test-scripts` runs them; CI does too. The
+  scripts in `rig/` only start programs, and the workflow "Rig" runs them.
 - Exceptions: none.

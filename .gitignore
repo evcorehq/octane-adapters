@@ -14,6 +14,7 @@
 
 # Reports of make test, make lint and the other make targets
 reports/
+results/
 *-benchmarks.txt
 
 # Go workspace file and caches

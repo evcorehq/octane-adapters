@@ -24,12 +24,18 @@ with the section names of Conventional Changelog. The project follows
   adapter, to copy.
 - `docs/write-an-adapter.md`: the guide to write an adapter, step by step. The
   rules for an adapter in this repository are in `CONTRIBUTING.md`.
+- Package `evtivity` and the program `cmd/evtivity-adapter`: the control adapter
+  for EVtivity CSMS 0.1.56, for stations of OCPP 1.6.
+- `rig/run.sh`: starts a CSMS and its adapter in Docker and runs Octane stories
+  against it. `rig/evtivity/` is the first one.
 - Package `citrineos` and the program `cmd/citrineos-adapter`: the control
   adapter for CitrineOS v2.1.0, with its `Dockerfile`. They come from
   `evcorehq/ocpp-conformance`.
 
 ### Build System
 
+- The workflow "Rig" runs the boot and connection stories of Octane against
+  EVtivity.
 - Add the shared tooling of the evcore Go repositories: CI (lint, tests with
   the race detector, API diff), Makefile, release script, docs layout,
   AGENTS.md and the license files.
