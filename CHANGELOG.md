@@ -20,6 +20,8 @@ with the section names of Conventional Changelog. The project follows
   signature and stays as it is.
 - The rigs use an Octane that answers the commands no story waits for, so the rig
   for SteVe runs without its setting for the OCA test tool.
+- The rigs use the Octane whose stations report the transaction limits that they
+  support (OCPP 2.1, E16.FR.12).
 
 ## [v0.1.0] - 2026-12-26
 
