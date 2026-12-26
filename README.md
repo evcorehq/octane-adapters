@@ -76,7 +76,20 @@ CITRINEOS_GRAPHQL_URL=http://localhost:8090/v1/graphql \
 octane run --control-endpoint http://127.0.0.1:8100 ...
 ```
 
-The [program](cmd/citrineos-adapter/main.go) lists all its settings. When you
+Each release also has an image for each adapter, for linux/amd64 and
+linux/arm64:
+
+```sh
+docker run --publish 127.0.0.1:8100:8100 \
+  --env STEVE_URL=http://steve.example.com:8180/steve \
+  --env STEVE_PASSWORD --env STEVE_API_PASSWORD \
+  ghcr.io/evcorehq/octane-adapters/steve-adapter:latest
+```
+
+The images are `citrineos-adapter`, `evtivity-adapter` and `steve-adapter`.
+
+Each program lists its settings, such as
+[citrineos-adapter](cmd/citrineos-adapter/main.go). When you
 set `CONTROL_TOKEN`, give Octane the same value in `OCTANE_CONTROL_TOKEN`.
 
 To run stories against a CSMS in Docker, with its adapter, use `rig/run.sh`. It

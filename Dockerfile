@@ -2,16 +2,20 @@
 # folder under cmd/, chosen with the build argument ADAPTER.
 #
 # The build stage compiles a static binary; the final image holds only that
-# binary and the CA certificates.
+# binary and the CA certificates. The compiler runs on the platform of the build
+# machine and compiles for the platform of the image.
 ARG GO_VERSION=1.26
 
-FROM golang:${GO_VERSION} AS build
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION} AS build
 ARG ADAPTER=citrineos-adapter
+ARG TARGETOS
+ARG TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum* ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+    go build -trimpath -ldflags="-s -w" \
     -o /out/adapter ./cmd/${ADAPTER}
 
 FROM gcr.io/distroless/static-debian12:nonroot
