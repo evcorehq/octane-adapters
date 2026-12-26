@@ -8,6 +8,12 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Features
+
+- Package `codetics` and the program `cmd/codetics-adapter`: the control adapter
+  for Codetics OCPP 1.0.0, for stations of OCPP 1.6, 2.0.1 and 2.1.
+  `rig/codetics/` builds the CSMS from its source and starts it.
+
 ### Build System
 
 - The Release workflow accepts only a signed tag again. The tag v0.1.0 has no

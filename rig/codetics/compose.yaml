@@ -1,0 +1,81 @@
+# Codetics OCPP 1.0.0 with its control adapter, for Octane.
+#
+# Codetics OCPP publishes no image and no Dockerfile, so Docker builds it here
+# from the source of the release. Nothing of Codetics OCPP is copied into this
+# repository or changed. Codetics OCPP is under the Apache License 2.0.
+#
+# Test credentials only. Never put real credentials in this file.
+#
+# Ports on the host:
+#   8080  Codetics OCPP HTTP API (the control adapter calls it)
+#   9000  OCPP-J WebSocket, security profiles 0 and 1
+#   9443  OCPP-J WebSocket with TLS, security profiles 2 and 3
+#   8100  control adapter (Octane control contract, version 1)
+#
+# The CSMS keeps its data in memory, so each start is an empty one.
+#
+# `rig/run.sh codetics` starts it and runs stories. It makes the TLS files that
+# the CSMS reads. The first build compiles the CSMS, which takes some minutes.
+
+name: rig-codetics
+
+services:
+  codetics:
+    build:
+      # The commit of the tag 1.0.0.
+      context: https://github.com/codetics-software/codetics-ocpp-rust.git#6de8f71c36c87d4626c3394e4458305e298df414
+      dockerfile_inline: |
+        FROM rust:1.100-slim-trixie AS build
+        RUN apt-get update && \
+            apt-get install --yes --no-install-recommends libssl-dev pkg-config
+        WORKDIR /src
+        COPY . .
+        RUN cargo build --release --locked --bin codetics-ocpp-service
+
+        FROM debian:trixie-slim
+        RUN apt-get update && \
+            apt-get install --yes --no-install-recommends \
+              ca-certificates curl libssl3t64 tzdata && \
+            rm -rf /var/lib/apt/lists/*
+        COPY --from=build /src/target/release/codetics-ocpp-service /usr/local/bin/
+        USER nobody
+        ENTRYPOINT ["codetics-ocpp-service"]
+    environment:
+      API_LISTEN: 0.0.0.0:8080
+      API_TOKEN: rig-only-api
+      OCPP_LISTEN: 0.0.0.0:9000
+      OCPP_TLS_LISTEN: 0.0.0.0:9443
+      # The cipher suites of OCPP need an RSA and an ECDSA certificate.
+      OCPP_TLS_CERT: /tls/rsa.pem
+      OCPP_TLS_KEY: /tls/rsa.key
+      OCPP_TLS_CERT2: /tls/ecdsa.pem
+      OCPP_TLS_KEY2: /tls/ecdsa.key
+      OCPP_TLS_CLIENT_CA: /tls/ca.pem
+      # The CSMS signs the certificates of the stations with this CA.
+      OCPP_CA_CERT: /tls/ca.pem
+      OCPP_CA_KEY: /tls/ca.key
+    ports:
+      - "8080:8080"
+      - "9000:9000"
+      - "9443:9443"
+    volumes:
+      - "../../.cache/rig/tls:/tls:ro"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  control-adapter:
+    build:
+      context: ../..
+      args:
+        ADAPTER: codetics-adapter
+    environment:
+      CODETICS_API_URL: http://codetics:8080
+      CODETICS_API_TOKEN: rig-only-api
+    ports:
+      - "8100:8100"
+    depends_on:
+      codetics:
+        condition: service_healthy

@@ -83,6 +83,7 @@ jobs:
       matrix:
         adapter:
           - citrineos-adapter
+          - codetics-adapter
           - evtivity-adapter
           - steve-adapter
     env:

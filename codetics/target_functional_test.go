@@ -1,0 +1,481 @@
+//go:build !unit && !integration
+
+package codetics_test
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/evcorehq/ocpp16types"
+	"github.com/evcorehq/octane-adapters/codetics"
+	"github.com/evcorehq/octane-adapters/control"
+)
+
+const (
+	apiToken  = "api-token"
+	stationID = "CP 01"
+	idToken   = "AA/BB"
+	accepted  = "Accepted"
+	reset     = "Reset"
+	softReset = `{"type":"Soft"}`
+	oneCost   = `{"maxCost":10}`
+	noMembers = `{}`
+
+	noProfile      = 0
+	profile2       = 2
+	oneResult      = 1
+	oneMinute      = 60
+	waitForCommand = 10 * time.Second
+
+	stationURL      = "/api/v1/stations/CP%2001"
+	patchStation    = "PATCH " + stationURL + " "
+	postReset       = "POST " + stationURL + "/ocpp/Reset"
+	sentReset       = postReset + " " + softReset
+	setPassword     = "PUT " + stationURL + "/password "
+	listRunning     = "GET " + stationURL + "/transactions?active=true&limit=1 "
+	storeToken      = "PUT /api/v1/id-tokens " //nolint:gosec // a path
+	acceptedStation = `{"ocpp_identity":"CP 01","name":"CP 01",` +
+		`"boot_policy":"Accepted","allowed_versions":["1.6"],` +
+		`"security_profile":0}`
+)
+
+// fakeCSMS keeps each request as "METHOD address body".
+type fakeCSMS struct {
+	// answers holds the status of a request, by "METHOD address". A request
+	// that is not in it gets 200.
+	answers map[string]int
+	// running is the list of running transactions.
+	running string
+	// hold delays the answer of each command until it is closed.
+	hold     chan struct{}
+	requests []string
+	auth     string
+	mu       sync.Mutex
+}
+
+func (f *fakeCSMS) ServeHTTP(writer http.ResponseWriter, req *http.Request) {
+	if f.hold != nil {
+		<-f.hold
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	body, _ := io.ReadAll(req.Body)
+	request := req.Method + " " + req.URL.RequestURI()
+	f.requests = append(f.requests, request+" "+string(body))
+	f.auth = req.Header.Get("Authorization")
+
+	status, ok := f.answers[request]
+	if !ok {
+		status = http.StatusOK
+	}
+
+	writer.WriteHeader(status)
+
+	if req.Method == http.MethodGet {
+		_, _ = io.WriteString(writer, f.running)
+	}
+}
+
+func newTarget(
+	t *testing.T,
+	csms *fakeCSMS,
+	change func(*codetics.Config),
+) *codetics.Target {
+	t.Helper()
+
+	server := httptest.NewServer(csms)
+	t.Cleanup(server.Close)
+
+	cfg := codetics.Config{
+		HTTPClient:  server.Client(),
+		CommandDone: func(string, string, error) {},
+		APIURL:      server.URL + "/",
+		APIToken:    apiToken,
+		CostMode:    "",
+	}
+	if change != nil {
+		change(&cfg)
+	}
+
+	target, err := codetics.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return target
+}
+
+func station(version string, profile int, password *string) control.Station {
+	return control.Station{
+		OCPPVersion: version, SecurityProfile: profile,
+		BasicAuthPassword: password, SerialNumber: "", OrganizationName: "",
+	}
+}
+
+func token(status, account string) control.IDToken {
+	result := control.IDToken{
+		Status: status, ExpiryDate: nil, Type: "", GroupID: "", Account: nil,
+	}
+	if account != "" {
+		result.Type = "ISO14443"
+		result.Account = json.RawMessage(account)
+	}
+
+	return result
+}
+
+func fullToken(t *testing.T) control.IDToken {
+	t.Helper()
+
+	expiry, err := ocpp16types.NewDateTime("2030-01-01T00:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	result := token(accepted, "")
+	result.ExpiryDate = &expiry
+	result.GroupID = "FAMILY"
+
+	return result
+}
+
+// request is a step, and the requests that it sends to the CSMS.
+type request struct {
+	call func(*codetics.Target) error
+	want []string
+}
+
+func (r request) check(t *testing.T) {
+	t.Helper()
+
+	csms := new(fakeCSMS)
+
+	err := r.call(newTarget(t, csms, nil))
+	if err != nil || !slices.Equal(csms.requests, r.want) {
+		t.Errorf("error %v, requests %q, want %q",
+			err, csms.requests, r.want)
+	}
+
+	if csms.auth != "Bearer "+apiToken {
+		t.Errorf("Authorization = %q", csms.auth)
+	}
+}
+
+func checkRequests(t *testing.T, tests map[string]request) {
+	t.Helper()
+
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			test.check(t)
+		})
+	}
+}
+
+func TestStationRequests(t *testing.T) {
+	t.Parallel()
+
+	hexPassword, textPassword := "00ff", "secret"
+
+	checkRequests(t, map[string]request{
+		"station": {
+			func(target *codetics.Target) error {
+				return target.RegisterStation(t.Context(), stationID,
+					station(control.Version16, noProfile, nil))
+			},
+			[]string{
+				patchStation + acceptedStation,
+				setPassword + noMembers,
+			},
+		},
+		"password of OCPP 1.6": {
+			func(target *codetics.Target) error {
+				return target.RegisterStation(t.Context(), stationID,
+					station(control.Version16, noProfile, &hexPassword))
+			},
+			[]string{
+				patchStation + acceptedStation,
+				setPassword + `{"password_hex":"00ff"}`,
+			},
+		},
+		"password of OCPP 2.1": {
+			func(target *codetics.Target) error {
+				return target.RegisterStation(t.Context(), stationID,
+					station(control.Version21, profile2, &textPassword))
+			},
+			[]string{
+				patchStation + `{"ocpp_identity":"CP 01",` +
+					`"name":"CP 01","boot_policy":"Accepted",` +
+					`"allowed_versions":["2.1"],"security_profile":2}`,
+				setPassword + `{"password":"secret"}`,
+			},
+		},
+		"boot answer": {
+			func(target *codetics.Target) error {
+				return target.SetBootNotification(t.Context(), stationID,
+					control.BootNotification{Status: "Pending", Interval: nil})
+			},
+			[]string{patchStation + `{"boot_policy":"Pending"}`},
+		},
+	})
+}
+
+func TestTokenRequests(t *testing.T) {
+	t.Parallel()
+
+	checkRequests(t, map[string]request{
+		"token": {
+			func(target *codetics.Target) error {
+				return target.ProvisionIDToken(
+					t.Context(), idToken, fullToken(t))
+			},
+			[]string{storeToken + `{"id_token":"AA/BB","token_type":"*",` +
+				`"status":"Accepted","expires_at":"2030-01-01T00:00:00Z",` +
+				`"group_id":"FAMILY"}`},
+		},
+		"empty prepaid card": {
+			func(target *codetics.Target) error {
+				return target.ProvisionIDToken(t.Context(), idToken,
+					token(accepted, `{"balance":0}`))
+			},
+			[]string{storeToken + `{"id_token":"AA/BB",` +
+				`"token_type":"ISO14443","status":"Accepted",` +
+				`"prepaid_balance":0}`},
+		},
+		"tariff of a driver": {
+			func(target *codetics.Target) error {
+				return target.ProvisionIDToken(t.Context(), idToken,
+					token(accepted,
+						`{"tariff":{"tariffId":"day/1","currency":"EUR"}}`))
+			},
+			[]string{
+				`PUT /api/v1/tariffs/day%2F1 ` +
+					`{"tariffId":"day/1","currency":"EUR"}`,
+				storeToken + `{"id_token":"AA/BB","token_type":"ISO14443",` +
+					`"status":"Accepted","tariff_id":"day/1"}`,
+			},
+		},
+	})
+}
+
+// The first registration of a station creates it.
+func TestRegisterNewStation(t *testing.T) {
+	t.Parallel()
+
+	csms := &fakeCSMS{ //nolint:exhaustruct_v5 // no request yet
+		answers: map[string]int{"PATCH " + stationURL: http.StatusNotFound},
+	}
+	target := newTarget(t, csms, func(cfg *codetics.Config) {
+		cfg.APIToken = ""
+		cfg.CostMode = "Central"
+	})
+
+	err := target.RegisterStation(t.Context(), stationID,
+		station(control.Version201, noProfile, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const body = `{"ocpp_identity":"CP 01","name":"CP 01",` +
+		`"boot_policy":"Accepted","cost_mode":"Central",` +
+		`"allowed_versions":["2.0.1"],"security_profile":0}`
+
+	want := []string{
+		patchStation + body,
+		"POST /api/v1/stations " + body,
+		setPassword + noMembers,
+	}
+	if !slices.Equal(csms.requests, want) || csms.auth != "" {
+		t.Errorf("requests %q, want %q; Authorization %q",
+			csms.requests, want, csms.auth)
+	}
+}
+
+func TestLimitTransaction(t *testing.T) {
+	t.Parallel()
+
+	for running, want := range map[string]string{
+		`[]`: "PUT " + stationURL + `/transaction-limits ` +
+			`{"max_cost":10}`,
+		`[{"id":7}]`: `PUT /api/v1/transactions/7/limits {"max_cost":10}`,
+	} {
+		csms := &fakeCSMS{ //nolint:exhaustruct_v5 // no request yet
+			running: running,
+		}
+
+		err := newTarget(t, csms, nil).LimitTransaction(
+			t.Context(), stationID, json.RawMessage(oneCost))
+		if err != nil ||
+			!slices.Equal(csms.requests, []string{listRunning, want}) {
+			t.Errorf("%s: error %v, requests %q, want %q",
+				running, err, csms.requests, want)
+		}
+	}
+}
+
+// An answer that is no list of transactions gives an error.
+func TestLimitTransactionErrors(t *testing.T) {
+	t.Parallel()
+
+	for running, want := range map[string]struct {
+		err    error
+		status int
+	}{
+		`<html>`: {control.ErrCSMSRefused, http.StatusOK},
+		``:       {control.ErrUnknownStation, http.StatusNotFound},
+	} {
+		csms := &fakeCSMS{ //nolint:exhaustruct_v5 // no request yet
+			running: running,
+			answers: map[string]int{
+				"GET " + stationURL +
+					"/transactions?active=true&limit=1": want.status,
+			},
+		}
+
+		err := newTarget(t, csms, nil).LimitTransaction(
+			t.Context(), stationID, json.RawMessage(oneCost))
+		if !errors.Is(err, want.err) {
+			t.Errorf("%q: error = %v, want %v", running, err, want.err)
+		}
+	}
+}
+
+// Each of these steps has a field that the CSMS has no place for, so the
+// adapter sends nothing.
+func TestNotSupported(t *testing.T) {
+	t.Parallel()
+
+	csms := new(fakeCSMS)
+	target := newTarget(t, csms, nil)
+	ctx := t.Context()
+	interval := oneMinute
+	serial := station(control.Version16, noProfile, nil)
+	serial.SerialNumber = "SN"
+	organization := station(control.Version16, noProfile, nil)
+	organization.OrganizationName = "CPO"
+
+	for name, err := range map[string]error{
+		"serial number": target.RegisterStation(ctx, stationID, serial),
+		"organization":  target.RegisterStation(ctx, stationID, organization),
+		"interval": target.SetBootNotification(ctx, stationID,
+			control.BootNotification{Status: "Pending", Interval: &interval}),
+		"status": target.ProvisionIDToken(ctx, idToken, token("NoCredit", "")),
+		"energy transfer": target.ProvisionIDToken(ctx, idToken,
+			token(accepted, `{"energyTransfer":["AC_BPT"]}`)),
+		"tariff without an id": target.ProvisionIDToken(ctx, idToken,
+			token(accepted, `{"tariff":{"currency":"EUR"}}`)),
+		"unknown limit": target.LimitTransaction(ctx, stationID,
+			json.RawMessage(`{"maxDistance":1}`)),
+		"charging profiles": target.ProvideChargingProfiles(
+			ctx, stationID, false),
+		"payment": target.Pay(ctx, stationID, json.RawMessage(noMembers)),
+	} {
+		if !errors.Is(err, control.ErrNotSupported) {
+			t.Errorf("%s: error = %v, want ErrNotSupported", name, err)
+		}
+	}
+
+	if csms.requests != nil {
+		t.Errorf("requests = %q, want none", csms.requests)
+	}
+}
+
+// The CSMS answers 502 and 504 for a command that it sent.
+func TestAnswersOfTheCSMS(t *testing.T) {
+	t.Parallel()
+
+	for status, want := range map[int]error{
+		http.StatusOK:             nil,
+		http.StatusNotFound:       control.ErrUnknownStation,
+		http.StatusBadRequest:     control.ErrCSMSRefused,
+		http.StatusConflict:       control.ErrCSMSRefused,
+		http.StatusBadGateway:     nil,
+		http.StatusGatewayTimeout: nil,
+	} {
+		csms := &fakeCSMS{ //nolint:exhaustruct_v5 // no request yet
+			answers: map[string]int{
+				postReset: status,
+			},
+		}
+
+		err := newTarget(t, csms, nil).SendCommand(
+			t.Context(), stationID, reset, json.RawMessage(softReset))
+		if !errors.Is(err, want) ||
+			!slices.Equal(
+				csms.requests,
+				[]string{sentReset},
+			) {
+			t.Errorf("status %d: error = %v, want %v; requests %q",
+				status, err, want, csms.requests)
+		}
+	}
+}
+
+// A command goes on after SendCommand returned, and CommandDone gets its
+// outcome.
+func TestCommandInBackground(t *testing.T) {
+	t.Parallel()
+
+	csms := &fakeCSMS{ //nolint:exhaustruct_v5 // no request yet
+		hold: make(chan struct{}),
+		answers: map[string]int{
+			postReset: http.StatusConflict,
+		},
+	}
+	done := make(chan error, oneResult)
+	target := newTarget(t, csms, func(cfg *codetics.Config) {
+		cfg.CommandDone = func(_, _ string, err error) { done <- err }
+	})
+
+	err := target.SendCommand(
+		t.Context(), stationID, reset, json.RawMessage(softReset))
+	if err != nil {
+		t.Errorf("SendCommand = %v, want nil before the answer", err)
+	}
+
+	close(csms.hold)
+
+	select {
+	case err = <-done:
+		if !errors.Is(err, control.ErrCSMSRefused) {
+			t.Errorf("outcome = %v, want ErrCSMSRefused", err)
+		}
+	case <-time.After(waitForCommand):
+		t.Fatal("CommandDone got no outcome")
+	}
+}
+
+func TestCSMSUnavailable(t *testing.T) {
+	t.Parallel()
+
+	target := newTarget(t, new(fakeCSMS), func(cfg *codetics.Config) {
+		cfg.APIURL = "http://127.0.0.1:1"
+	})
+
+	err := target.RegisterStation(t.Context(), stationID,
+		station(control.Version16, noProfile, nil))
+	if !errors.Is(err, control.ErrCSMSUnavailable) {
+		t.Errorf("error = %v, want ErrCSMSUnavailable", err)
+	}
+}
+
+func TestNewInvalid(t *testing.T) {
+	t.Parallel()
+
+	_, err := codetics.New(codetics.Config{
+		HTTPClient: http.DefaultClient, CommandDone: nil, APIURL: "codetics",
+		APIToken: "", CostMode: "",
+	})
+	if !errors.Is(err, codetics.ErrConfig) {
+		t.Errorf("New = %v, want ErrConfig", err)
+	}
+}

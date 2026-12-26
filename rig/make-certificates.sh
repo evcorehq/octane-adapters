@@ -13,6 +13,8 @@
 #   server.key   the private keys of both, for the CSMS
 #   rsa.pem      the RSA server certificate alone
 #   rsa.key      its private key
+#   ecdsa.pem    the ECDSA server certificate alone
+#   ecdsa.key    its private key
 #   station.pem  the client certificate of the station, for security
 #                profile 3
 #   station.key  its private key
@@ -79,5 +81,5 @@ sign station station.ext RIG-SN-0001 -newkey ec \
 
 cat rsa.pem ecdsa.pem >server.pem
 cat rsa.key ecdsa.key >server.key
-rm -f ./*.csr ./*.ext ecdsa.pem ecdsa.key
+rm -f ./*.csr ./*.ext
 chmod 644 ./*.pem ./*.key
