@@ -4,6 +4,9 @@ This file is for people and coding agents who change `octane-adapters`. It lists
 the tools you need, the commands to run and the rules of the project.
 [CONTRIBUTING.md](CONTRIBUTING.md) explains the pull request process.
 
+To write an adapter for a CSMS, follow the section
+[Agentic](docs/write-an-adapter.md#agentic) of the guide.
+
 ## What this repository is
 
 `octane-adapters` holds the control adapters that let Octane test a CSMS,

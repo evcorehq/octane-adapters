@@ -107,7 +107,10 @@ The package checks every request against the OCPP rules, and writes every
 answer of the contract.
 
 [Write a control adapter](docs/write-an-adapter.md) is the guide, step by step.
-It starts from a copy of [template/](template/doc.go).
+It starts from a copy of [template/](template/doc.go). Its section
+[Agentic](docs/write-an-adapter.md#agentic) has the prompt and the steps for a
+coding agent, which writes the base from the source code or the OpenAPI file of
+your CSMS.
 
 ## Adapters
 
