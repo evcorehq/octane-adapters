@@ -109,9 +109,9 @@ type OCSPRequest struct {
 // each start, so a certificate that is not in the list was never checked.
 func (c *Contracts) Requests() http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		c.mutex.Lock()
-		asked := slices.Clone(c.asked)
-		c.mutex.Unlock()
+		c.ledger.mutex.Lock()
+		asked := slices.Clone(c.ledger.asked)
+		c.ledger.mutex.Unlock()
 
 		if asked == nil {
 			asked = []OCSPRequest{}
@@ -123,16 +123,16 @@ func (c *Contracts) Requests() http.Handler {
 
 // lookUp records the request, and returns the certificate that it asks about.
 func (c *Contracts) lookUp(request *ocsp.Request) (issuedCertificate, bool) {
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
+	c.ledger.mutex.Lock()
+	defer c.ledger.mutex.Unlock()
 
-	c.asked = append(c.asked, OCSPRequest{
+	c.ledger.asked = append(c.ledger.asked, OCSPRequest{
 		IssuerNameHash: hex.EncodeToString(request.IssuerNameHash),
 		IssuerKeyHash:  hex.EncodeToString(request.IssuerKeyHash),
 		SerialNumber:   request.SerialNumber.Text(hexBase),
 	})
 
-	subject, known := c.issued[request.SerialNumber.String()]
+	subject, known := c.ledger.issued[request.SerialNumber.String()]
 
 	return subject, known
 }

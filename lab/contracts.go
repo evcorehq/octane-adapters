@@ -66,7 +66,11 @@ type Contracts struct {
 	root         *x509.Certificate
 	rootSigner   crypto.Signer
 	responderURL string
+	ledger       *ledger
+}
 
+// ledger is what the OCSP responder knows and what it was asked.
+type ledger struct {
 	mutex sync.Mutex
 	// issued holds each certificate that the responder knows, by serial number.
 	issued map[string]issuedCertificate
@@ -107,7 +111,9 @@ func NewContracts(
 
 	contracts := &Contracts{ //nolint:exhaustruct_v5 // filled below
 		root: root, rootSigner: signer, responderURL: responderURL,
-		issued: make(map[string]issuedCertificate),
+		ledger: &ledger{ //nolint:exhaustruct_v5 // empty
+			issued: make(map[string]issuedCertificate),
+		},
 	}
 
 	contracts.subCA, err = contracts.issue("Lab MO sub CA", lowSerial, nil)
@@ -253,10 +259,10 @@ func (c *Contracts) issue(
 
 // know makes the OCSP responder know a certificate.
 func (c *Contracts) know(signed *x509.Certificate, issuer *certificate) {
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
+	c.ledger.mutex.Lock()
+	defer c.ledger.mutex.Unlock()
 
-	c.issued[signed.SerialNumber.String()] = issuedCertificate{
+	c.ledger.issued[signed.SerialNumber.String()] = issuedCertificate{
 		Certificate: signed, issuer: issuer,
 	}
 }
