@@ -8,9 +8,8 @@
 `octane-adapters` holds the control adapters that let Octane test a CSMS,
 and the SDK to write one.
 
-> **Status:** v0.1.0, the first release. It has adapters for CitrineOS, EVtivity
-> and SteVe. The next release adds one for Codetics OCPP. The Go API can change in
-> any minor release until v1.0.0.
+> **Status:** v0.2.0. It has adapters for CitrineOS, Codetics OCPP, EVtivity and
+> SteVe. The Go API can change in any minor release until v1.0.0.
 > [CHANGELOG.md](CHANGELOG.md) lists each change.
 
 ## Overview
@@ -88,7 +87,7 @@ docker run --publish 127.0.0.1:8100:8100 \
 ```
 
 The images are `citrineos-adapter`, `evtivity-adapter` and `steve-adapter`, and
-`codetics-adapter` from the next release on.
+`codetics-adapter` from v0.2.0 on.
 
 Each program lists its settings, such as
 [citrineos-adapter](cmd/citrineos-adapter/main.go). When you
