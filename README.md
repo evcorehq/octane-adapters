@@ -8,10 +8,8 @@
 `octane-adapters` holds the control adapters that let Octane test a CSMS,
 and the SDK to write one.
 
-> **Status:** unfinished, before the first release. It has adapters for
-> CitrineOS, EVtivity and SteVe. The images come next.
-> The API can change in any commit, so other repositories pin this module by
-> commit until v1.0.0.
+> **Status:** v0.1.0, the first release. It has adapters for CitrineOS, EVtivity
+> and SteVe. The Go API can change in any minor release until v1.0.0.
 > [CHANGELOG.md](CHANGELOG.md) lists each change.
 
 ## Overview
