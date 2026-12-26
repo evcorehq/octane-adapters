@@ -52,6 +52,8 @@ with the section names of Conventional Changelog. The project follows
 
 - Each release publishes one image for each adapter, for linux/amd64 and
   linux/arm64: `ghcr.io/evcorehq/octane-adapters/<adapter>`.
+- The Release workflow accepts an annotated tag without a signature. It refuses a
+  tag with a signature that is not valid.
 - The workflow "Rig" checks the adapters for EVtivity and SteVe with
   `octane adapter check`, and runs the boot and connection stories of Octane
   against both CSMSs, for each OCPP version that they have.
