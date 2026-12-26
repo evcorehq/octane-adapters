@@ -54,6 +54,9 @@ services:
       # The CSMS signs the certificates of the stations with this CA.
       OCPP_CA_CERT: /tls/ca.pem
       OCPP_CA_KEY: /tls/ca.key
+      # And with this one, their certificates for ISO 15118.
+      OCPP_V2G_CA_CERT: /tls/ca.pem
+      OCPP_V2G_CA_KEY: /tls/ca.key
     ports:
       - "8080:8080"
       - "9000:9000"
