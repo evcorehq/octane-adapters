@@ -20,6 +20,11 @@ with the section names of Conventional Changelog. The project follows
 - `GET /ocsp/requests` of the lab lists the certificates that a CSMS asked the
   OCSP responder about. The value `ocsp-requests-location` names it.
 
+### Documentation
+
+- The guide says that `ErrCSMSRefused` counts as a fault of the CSMS, not of the
+  test setup (Octane ADR 0034), and links the guide of the Octane website.
+
 ## [v0.2.0] - 2026-12-26
 
 ### Features
