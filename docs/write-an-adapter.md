@@ -2,7 +2,9 @@
 
 This guide shows how to write a control adapter for your CSMS, so that Octane
 can test it without a person at the operator screen. It uses Go. For another
-language, read [In another language](#in-another-language) first. To let a coding
+language, read [In another language](#in-another-language) first, or the
+[step by step guide](https://evcorehq.github.io/octane/docs/test-your-csms/build-an-adapter)
+of the Octane website, which has an example in Python. To let a coding
 agent write the base, go to [Agentic](#agentic).
 
 ## What an adapter does
@@ -75,7 +77,7 @@ errors of package `control`:
 | --- | --- | --- |
 | `ErrNotSupported` | the CSMS has no API for the step, or for one field of it | skips the story |
 | `ErrUnknownStation` | the CSMS does not know the station | fails the story as a setup error |
-| `ErrCSMSRefused` | the CSMS refuses the request | fails the story as a setup error |
+| `ErrCSMSRefused` | the CSMS refuses the request | fails the story, as a fault of the CSMS |
 | `ErrCSMSUnavailable` | the adapter gets no answer from the CSMS | fails the story as a setup error |
 
 Wrap the error with `%w` and add the text that the CSMS sent. That text is in
