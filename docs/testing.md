@@ -216,14 +216,15 @@ CI runs the same commands. Run `make check` before pushing.
 
 - Category: engine tools. Coverage floor: 70%, `cmd/*` 50%. `COVER_FLOOR` in
   the `Makefile` holds it.
-- Levels: functional. No unit tests yet: an adapter talks to a CSMS over
-  HTTP, so its tests use `httptest`.
+- Levels: functional, and unit for `control.InBackground`
+  (`control/background_test.go`, with `testing/synctest`). An adapter talks to a
+  CSMS over HTTP, so its tests use `httptest`.
 - Functional tests: `control/*_functional_test.go` drive the control contract
   handler on `httptest` with a fake `Target`, and `control.Run` on a real
   listener. `citrineos/target_functional_test.go` runs the CitrineOS target
   against the fake CitrineOS of `citrineos/fake_functional_test.go`.
-  `cmd/citrineos-adapter/main_functional_test.go` starts the program and stops
-  it.
+  `template/target_functional_test.go` does the same for the template. The tests
+  in `cmd/` start each program and stop it.
 - Integration tests: none. This module holds no SQL.
 - End-to-end tests: none yet. Each adapter brings a run of Octane stories
   against its CSMS in Docker.

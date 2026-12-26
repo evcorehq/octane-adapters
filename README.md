@@ -44,6 +44,8 @@ every piece can be used alone, by any project.
 | [control/](control/doc.go) | The SDK: a Go package that serves the control contract for any CSMS, given a CSMS-specific target |
 | [citrineos/](citrineos/doc.go) | The CitrineOS v2.1.0 target, through the public REST and GraphQL APIs of CitrineOS |
 | [cmd/citrineos-adapter/](cmd/citrineos-adapter/main.go) | The control adapter program for CitrineOS |
+| [template/](template/doc.go), [cmd/template-adapter/](cmd/template-adapter/main.go) | The start of a new adapter, to copy |
+| [docs/write-an-adapter.md](docs/write-an-adapter.md) | The guide to write an adapter |
 | [Dockerfile](Dockerfile) | The image of one adapter program, chosen with the build argument `ADAPTER` |
 
 ## Requirements
@@ -78,9 +80,19 @@ in your own type and write the methods that your CSMS has an API for. Then
 pass it to
 [`control.Run`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Run).
 The package checks every request against the OCPP rules, and writes every
-answer of the contract. The
-[package example](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#example-package)
-shows the smallest adapter.
+answer of the contract.
+
+[Write a control adapter](docs/write-an-adapter.md) is the guide, step by step.
+It starts from a copy of [template/](template/doc.go).
+
+## Adapters
+
+| CSMS | Version | OCPP | Where | Maintainer |
+| --- | --- | --- | --- | --- |
+| [CitrineOS](https://github.com/citrineos) | v2.1.0 | 1.6, 2.0.1, 2.1 | [citrineos/](citrineos/doc.go) | Alexis Sánchez |
+
+An adapter can also stay in the repository of its author. Open a pull request
+that adds a line for it here.
 
 ## Dependencies
 

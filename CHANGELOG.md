@@ -18,6 +18,12 @@ with the section names of Conventional Changelog. The project follows
 - `control.Run`: serves the contract until its context ends, with the listen
   address and the bearer token from the environment, one log line for each
   request and a clean stop.
+- `control.InBackground`: sends a command to a CSMS that answers only after the
+  station has answered, without a wait for the station.
+- Package `template` and the program `cmd/template-adapter`: the start of a new
+  adapter, to copy.
+- `docs/write-an-adapter.md`: the guide to write an adapter, step by step. The
+  rules for an adapter in this repository are in `CONTRIBUTING.md`.
 - Package `citrineos` and the program `cmd/citrineos-adapter`: the control
   adapter for CitrineOS v2.1.0, with its `Dockerfile`. They come from
   `evcorehq/ocpp-conformance`.
