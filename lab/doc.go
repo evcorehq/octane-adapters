@@ -4,7 +4,10 @@
 //   - The e-mobility service provider of ISO 15118. [NewContracts] makes two
 //     contract certificates below a V2G root, one valid and one revoked.
 //     [Contracts.Responder] is their OCSP responder (use cases C07 and M06 of
-//     OCPP 2.x).
+//     OCPP 2.x), and [Contracts.Requests] tells what it was asked.
+//   - The contract certificate provider. [Contracts.Provider] has the HTTP API
+//     that a CSMS calls for the certificates of ISO 15118 (use cases A02, M01
+//     and M02 of OCPP 2.x).
 //   - A log server. [NewLogServer] takes the files that a station uploads, only
 //     with the user and the password that it expects (use case N01).
 //

@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"sync"
 	"time"
 )
 
@@ -54,15 +55,31 @@ type certificate struct {
 	key *ecdsa.PrivateKey
 }
 
-// Contracts holds the contract certificates of a run and their sub CA. Build it
-// with [NewContracts]. It is safe for concurrent use.
+// Contracts holds the contract certificates of a run, and the CAs of the
+// parties around them. Build it with [NewContracts]. It is safe for concurrent
+// use.
 type Contracts struct {
 	subCA        certificate
+	cpoSubCA     certificate
 	valid        certificate
 	revoked      certificate
 	root         *x509.Certificate
 	rootSigner   crypto.Signer
 	responderURL string
+
+	mutex sync.Mutex
+	// issued holds each certificate that the responder knows, by serial number.
+	issued map[string]issuedCertificate
+	// asked holds the requests that the responder answered, in their order.
+	asked []OCSPRequest
+}
+
+// issuedCertificate is a certificate with the issuer that signs its status. The
+// issuer is nil for a certificate below the root.
+type issuedCertificate struct {
+	*x509.Certificate
+
+	issuer *certificate
 }
 
 // NewContracts makes a sub CA below the V2G root in the two PEM files, and the
@@ -90,9 +107,16 @@ func NewContracts(
 
 	contracts := &Contracts{ //nolint:exhaustruct_v5 // filled below
 		root: root, rootSigner: signer, responderURL: responderURL,
+		issued: make(map[string]issuedCertificate),
 	}
 
 	contracts.subCA, err = contracts.issue("Lab MO sub CA", lowSerial, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	contracts.cpoSubCA, err = contracts.issue(
+		"Lab CPO sub CA", lowSerial, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -200,9 +224,9 @@ func chainPEM(certificates ...*x509.Certificate) string {
 	return text.String()
 }
 
-// issue makes a certificate: a contract certificate that issuer signs, or, with
-// a nil issuer, a sub CA that the root signs. Its serial number starts with the
-// byte lead.
+// issue makes a key and its certificate: a contract certificate that issuer
+// signs, or, with a nil issuer, a sub CA that the root signs. Its serial number
+// starts with the byte lead.
 func (c *Contracts) issue(
 	name string,
 	lead int64,
@@ -213,19 +237,49 @@ func (c *Contracts) issue(
 		return certificate{}, fmt.Errorf("lab: make a key: %w", err)
 	}
 
+	subject := pkix.Name{ //nolint:exhaustruct_v5 // defaults
+		CommonName: name, Organization: c.root.Subject.Organization,
+	}
+
+	signed, err := c.sign(subject, &key.PublicKey, lead, issuer)
+	if err != nil {
+		return certificate{}, err
+	}
+
+	c.know(signed, issuer)
+
+	return certificate{Certificate: signed, key: key}, nil
+}
+
+// know makes the OCSP responder know a certificate.
+func (c *Contracts) know(signed *x509.Certificate, issuer *certificate) {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+
+	c.issued[signed.SerialNumber.String()] = issuedCertificate{
+		Certificate: signed, issuer: issuer,
+	}
+}
+
+// sign makes a certificate for a public key: one that issuer signs, or, with a
+// nil issuer, a sub CA that the root signs.
+func (c *Contracts) sign(
+	subject pkix.Name,
+	key crypto.PublicKey,
+	lead int64,
+	issuer *certificate,
+) (*x509.Certificate, error) {
 	serial, err := rand.Int(
 		rand.Reader, new(big.Int).Lsh(big.NewInt(one), serialBits))
 	if err != nil {
-		return certificate{}, fmt.Errorf("lab: make a serial number: %w", err)
+		return nil, fmt.Errorf("lab: make a serial number: %w", err)
 	}
 
 	serial.Or(serial, new(big.Int).Lsh(big.NewInt(lead), serialBits))
 
 	template := &x509.Certificate{ //nolint:exhaustruct_v5 // defaults
-		SerialNumber: serial,
-		Subject: pkix.Name{ //nolint:exhaustruct_v5 // defaults
-			CommonName: name, Organization: c.root.Subject.Organization,
-		},
+		SerialNumber:          serial,
+		Subject:               subject,
 		NotBefore:             time.Now().Add(-clockSkew),
 		NotAfter:              time.Now().Add(certificateLifetime),
 		KeyUsage:              x509.KeyUsageDigitalSignature,
@@ -242,15 +296,15 @@ func (c *Contracts) issue(
 	}
 
 	encoded, err := x509.CreateCertificate(
-		rand.Reader, template, parent, &key.PublicKey, signer)
+		rand.Reader, template, parent, key, signer)
 	if err != nil {
-		return certificate{}, fmt.Errorf("lab: sign %s: %w", name, err)
+		return nil, fmt.Errorf("lab: sign %s: %w", subject.CommonName, err)
 	}
 
 	signed, err := x509.ParseCertificate(encoded)
 	if err != nil {
-		return certificate{}, fmt.Errorf("lab: read %s: %w", name, err)
+		return nil, fmt.Errorf("lab: read %s: %w", subject.CommonName, err)
 	}
 
-	return certificate{Certificate: signed, key: key}, nil
+	return signed, nil
 }

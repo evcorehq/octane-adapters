@@ -14,6 +14,11 @@ with the section names of Conventional Changelog. The project follows
   certificates, and a log server, for the Octane stories that need them. It
   works next to any CSMS and has an image from the next release on. It was the
   program `peers` of `ocpp-conformance` (ADR 0001).
+- The lab has a contract certificate provider with the HTTP API of the Hubject
+  Plug&Charge ecosystem: a CSMS gets V2G certificates for stations and the
+  responses for an EV (OCPP 2.x, use cases A02, M01 and M02).
+- `GET /ocsp/requests` of the lab lists the certificates that a CSMS asked the
+  OCSP responder about. The value `ocsp-requests-location` names it.
 
 ## [v0.2.0] - 2026-12-26
 

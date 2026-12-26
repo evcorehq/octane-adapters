@@ -6,6 +6,7 @@ Some Octane stories need other parties than a station and a CSMS. The program
 | Party | What it does | Stories |
 | --- | --- | --- |
 | OCSP responder | Knows a valid and a revoked contract certificate, and their sub CA | OCPP 2.1, use cases C07 and M06 |
+| Contract certificate provider | Signs V2G certificates of stations, and answers the certificate requests of an EV | OCPP 2.1, use cases A02, M01 and M02 |
 | Log server | Takes a file over HTTP or HTTPS, with a user and a password | OCPP 2.1, use case N01 |
 
 ## Start it
@@ -27,9 +28,33 @@ LAB_TLS_CERT_FILE=server.pem LAB_TLS_KEY_FILE=server.key \
 ```
 
 The addresses in the values must fit your network. The CSMS calls the OCSP
-responder at `LAB_RESPONDER_URL`, and Octane calls the log server at
-`LAB_LOG_HOST` and `LAB_TLS_LOG_HOST`.
+responder at `LAB_RESPONDER_URL`, and Octane calls the lab at `LAB_HOST` and
+`LAB_TLS_HOST`.
 [The program](../cmd/lab/main.go) lists every setting.
+
+## Connect your CSMS to the provider
+
+The provider has the HTTP API of the Hubject Plug&Charge ecosystem, as far as the
+stories need it:
+
+| Request | Answer |
+| --- | --- |
+| `POST /token` | An OAuth 2.0 token, for every client id and secret. The other requests need it |
+| `POST /.well-known/cpo/simpleenroll` | The signed V2G certificate of a station |
+| `GET /.well-known/cpo/cacerts` | The sub CA of that certificate, then the V2G root |
+| `GET /v1/root/rootCerts` | The V2G root |
+| `POST /v1/ccp/signedContractData` | The response for the EV: one contract for ISO 15118-2, three for ISO 15118-20 |
+
+Set the base address of the provider to that of the lab, and the address of the
+token to `/token` below it. For CitrineOS v2.1.0:
+
+```sh
+CITRINEOS_INTEGRATIONS_V2GCA='{"hubject":{"baseUrl":"http://lab:8110","tokenUrl":"http://lab:8110/token"}}'
+```
+
+The responses for an EV are recorded messages ([lab/exi](../lab/exi/README.md)).
+They are valid EXI, but no EV can use the contracts in them. The provider does
+not check the signature of the EV.
 
 ## Give its values to Octane
 
@@ -46,4 +71,5 @@ octane run --values-file values.json ...
 | `contract-hash-data`, `revoked-contract-hash-data` | The hash data of a contract certificate and its sub CA (`OCSPRequestDataType`) |
 | `sub-ca-hash-data` | The hash data of the sub CA |
 | `contract-certificate-chain` | The valid contract certificate and its sub CA, in PEM |
+| `ocsp-requests-location` | Where Octane reads which certificates the CSMS asked the OCSP responder about |
 | `http-log-location`, `https-log-location` | The addresses of the log server, with its user and password |

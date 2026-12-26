@@ -1,18 +1,20 @@
 // Command lab runs the parties that some Octane stories need next to the
-// CSMS: an OCSP responder for contract certificates and a log server, over HTTP
-// and HTTPS (package lab).
+// CSMS: a contract certificate provider, the OCSP responder of its
+// certificates, and a log server, over HTTP and HTTPS (package lab).
 //
 // It reads its settings from the environment:
 //
-//   - LAB_LISTEN_ADDRESS: the address of the OCSP responder (POST /ocsp), of
-//     the log server (/logs/) and of the values (GET /values.json).
+//   - LAB_LISTEN_ADDRESS: the address of the contract certificate provider
+//     (POST /token and what its documentation lists), of the OCSP responder
+//     (POST /ocsp, GET /ocsp/requests), of the log server (/logs/) and of the
+//     values (GET /values.json).
 //     Default ":8110".
 //   - LAB_TLS_LISTEN_ADDRESS: the address of the log server with TLS.
 //     Default ":8111".
 //   - LAB_RESPONDER_URL: the address of the OCSP responder for the CSMS.
 //     Default "http://localhost:8110/ocsp".
-//   - LAB_LOG_HOST, LAB_TLS_LOG_HOST: the host and port of the log server
-//     for the stations. Default "localhost:8110" and "localhost:8111".
+//   - LAB_HOST, LAB_TLS_HOST: the host and port of the lab for the stations,
+//     which run in Octane. Default "localhost:8110" and "localhost:8111".
 //   - LAB_V2G_CA_CERT_FILE, LAB_V2G_CA_KEY_FILE: the V2G root of the
 //     contract certificates, in PEM. Required.
 //   - LAB_TLS_CERT_FILE, LAB_TLS_KEY_FILE: the certificate of the log
@@ -48,6 +50,7 @@ const (
 	defaultHost       = "localhost:8110"
 	defaultTLSHost    = "localhost:8111"
 	defaultResponder  = "http://localhost:8110/ocsp"
+	pathRequests      = "/ocsp/requests"
 	readHeaderTimeout = 10 * time.Second
 	exitFailure       = 1
 	listeners         = 2
@@ -180,10 +183,13 @@ func newHandler(getenv func(string) string) (http.Handler, error) {
 		return nil, fmt.Errorf("make the values: %w", err)
 	}
 
+	host := setting(getenv, "LAB_HOST", defaultHost)
+	values["ocsp-requests-location"] = "http://" + host + pathRequests
+
 	user := url.UserPassword("station", rand.Text())
 	maps.Copy(values, lab.LogValues(user,
-		setting(getenv, "LAB_LOG_HOST", defaultHost),
-		setting(getenv, "LAB_TLS_LOG_HOST", defaultTLSHost)))
+		host,
+		setting(getenv, "LAB_TLS_HOST", defaultTLSHost)))
 
 	encoded, err := json.Marshal(values)
 	if err != nil {
@@ -191,7 +197,9 @@ func newHandler(getenv func(string) string) (http.Handler, error) {
 	}
 
 	mux := http.NewServeMux()
+	mux.Handle("/", contracts.Provider())
 	mux.Handle("POST /ocsp", contracts.Responder())
+	mux.Handle("GET "+pathRequests, contracts.Requests())
 	mux.Handle("/logs/", lab.NewLogServer(user))
 	mux.HandleFunc("GET /values.json",
 		func(writer http.ResponseWriter, _ *http.Request) {
