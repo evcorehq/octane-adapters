@@ -136,6 +136,13 @@ func (h *handler) registerStation(
 		return
 	}
 
+	if body.OCPPVersion == "" {
+		writeError(writer, http.StatusBadRequest, codeInvalidRequest,
+			"ocppVersion is required")
+
+		return
+	}
+
 	versions := []string{Version16, Version201, Version21}
 	if !slices.Contains(versions, body.OCPPVersion) {
 		writeError(writer, http.StatusNotImplemented, codeNotSupported,
