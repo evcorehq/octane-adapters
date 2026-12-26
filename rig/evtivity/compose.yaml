@@ -1,0 +1,158 @@
+# EVtivity CSMS 0.1.56 with its control adapter, for Octane.
+#
+# The images are the ones that EVtivity publishes, and nothing of EVtivity is
+# copied into this repository. EVtivity is under the Business Source License
+# 1.1, which allows this use: a test, and no production.
+#
+# Test credentials only. Never put real credentials in this file.
+#
+# Ports on the host:
+#   7102  EVtivity REST API (the control adapter calls it)
+#   7103  OCPP-J WebSocket, security profiles 0 and 1
+#   7143  OCPP-J WebSocket with TLS, security profiles 2 and 3
+#   8100  control adapter (Octane control contract, version 1)
+#
+# `rig/run.sh evtivity` starts it and runs stories. It makes the TLS files that
+# the OCPP server reads.
+
+name: rig-evtivity
+
+x-environment: &environment
+  SETTINGS_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef
+  DATABASE_URL: postgres://evtivity:evtivity@postgres:5432/evtivity
+  REDIS_URL: redis://redis:6379
+  OCPP_PORT: 7103
+  OCPP_SERVER_URL: ws://ocpp:7103
+  LOG_LEVEL: info
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: evtivity
+      POSTGRES_PASSWORD: evtivity
+      POSTGRES_DB: evtivity
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U evtivity"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:8
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  # Makes the tables, the roles, the operator that the adapter signs in as, and
+  # the settings of settings.json:
+  #
+  #   ocpp.offlineCommandTtlHours 0  a command for a station that is not
+  #                                  connected does not reach a later story
+  #   stationMessage.enabled false   no DataTransfer with a price after a boot
+  #   ocpp.clockAlignedInterval 0    no clock-aligned readings
+  #
+  # EVtivity reads its settings once a minute, so they are there before the
+  # OCPP server starts.
+  seed:
+    image: ghcr.io/evtivity/evtivity-csms/migrate:0.1.56
+    command:
+      - sh
+      - -c
+      - >-
+        cd packages/database && npm run migrate &&
+        npm run seed -- --apply-config --config /rig/settings.json
+    environment:
+      <<: *environment
+      SEED_DEMO: "false"
+      INITIAL_ADMIN_EMAIL: admin@evtivity.local
+      INITIAL_ADMIN_PASSWORD: admin123
+      INITIAL_ADMIN_MUST_RESET_PASSWORD: "false"
+    volumes:
+      - ./settings.json:/rig/settings.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    image: ghcr.io/evtivity/evtivity-csms/api:0.1.56
+    environment:
+      <<: *environment
+      # EVtivity refuses to start with a short secret.
+      JWT_SECRET: rig-only-0123456789abcdef0123456789abcdef0123456789abcdef
+      API_PORT: 7102
+      CORS_ORIGIN: local
+    ports:
+      - "7102:7102"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:7102/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  ocpp:
+    image: ghcr.io/evtivity/evtivity-csms/ocpp:0.1.56
+    environment:
+      <<: *environment
+      OCPP_HEALTH_PORT: 8081
+      OCPP_TLS_PORT: 7143
+      OCPP_TLS_CERT: /tls/rsa.pem
+      OCPP_TLS_KEY: /tls/rsa.key
+      OCPP_TLS_CA: /tls/ca.pem
+    ports:
+      - "7103:7103"
+      - "7143:7143"
+    volumes:
+      - "../../.cache/rig/tls:/tls:ro"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:8081/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    image: ghcr.io/evtivity/evtivity-csms/worker:0.1.56
+    environment:
+      <<: *environment
+      API_PORT: 7102
+      API_BASE_URL: http://api:7102
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  control-adapter:
+    build:
+      context: ../..
+      args:
+        ADAPTER: evtivity-adapter
+    environment:
+      EVTIVITY_API_URL: http://api:7102
+      EVTIVITY_EMAIL: admin@evtivity.local
+      EVTIVITY_PASSWORD: admin123
+    ports:
+      - "8100:8100"
+    depends_on:
+      api:
+        condition: service_healthy

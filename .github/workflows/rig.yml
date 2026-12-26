@@ -1,0 +1,50 @@
+name: Rig
+
+# Runs Octane stories against each CSMS in rig/, through its adapter: the
+# end-to-end tests of docs/testing.md.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "rig/**"
+      - "cmd/**"
+      - "control/**"
+      - "evtivity/**"
+      - "go.mod"
+      - "go.sum"
+      - "Dockerfile"
+      - ".github/workflows/rig.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  stories:
+    name: Stories (${{ matrix.csms }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        csms:
+          - evtivity
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+
+      - name: Run the stories
+        run: rig/run.sh "${{ matrix.csms }}"
+
+      - name: Show the logs of the CSMS
+        if: failure()
+        run: tail -n 300 ".cache/rig/${{ matrix.csms }}/compose.log"

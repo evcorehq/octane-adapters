@@ -8,8 +8,8 @@
 `octane-adapters` holds the control adapters that let Octane test a CSMS,
 and the SDK to write one.
 
-> **Status:** unfinished, before the first release. It has one adapter, for
-> CitrineOS. More come next.
+> **Status:** unfinished, before the first release. It has adapters for
+> CitrineOS and, for OCPP 1.6, EVtivity. More come next.
 > The API can change in any commit, so other repositories pin this module by
 > commit until v1.0.0.
 > [CHANGELOG.md](CHANGELOG.md) lists each change.
@@ -44,8 +44,11 @@ every piece can be used alone, by any project.
 | [control/](control/doc.go) | The SDK: a Go package that serves the control contract for any CSMS, given a CSMS-specific target |
 | [citrineos/](citrineos/doc.go) | The CitrineOS v2.1.0 target, through the public REST and GraphQL APIs of CitrineOS |
 | [cmd/citrineos-adapter/](cmd/citrineos-adapter/main.go) | The control adapter program for CitrineOS |
+| [evtivity/](evtivity/doc.go) | The EVtivity CSMS 0.1.56 target, through its public REST API |
+| [cmd/evtivity-adapter/](cmd/evtivity-adapter/main.go) | The control adapter program for EVtivity |
 | [template/](template/doc.go), [cmd/template-adapter/](cmd/template-adapter/main.go) | The start of a new adapter, to copy |
 | [docs/write-an-adapter.md](docs/write-an-adapter.md) | The guide to write an adapter |
+| [rig/](rig/run.sh) | A compose file for each CSMS, and the script that runs Octane stories against it |
 | [Dockerfile](Dockerfile) | The image of one adapter program, chosen with the build argument `ADAPTER` |
 
 ## Requirements
@@ -74,6 +77,14 @@ octane run --control-endpoint http://127.0.0.1:8100 ...
 The [program](cmd/citrineos-adapter/main.go) lists all its settings. When you
 set `CONTROL_TOKEN`, give Octane the same value in `OCTANE_CONTROL_TOKEN`.
 
+To run stories against a CSMS in Docker, with its adapter, use `rig/run.sh`. It
+needs Docker, Git, OpenSSL and Go:
+
+```sh
+rig/run.sh evtivity
+RIG_STORIES=scenarios/v16/authorize_idtag_blocked.story rig/run.sh evtivity
+```
+
 To write an adapter in Go, embed
 [`control.Unsupported`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Unsupported)
 in your own type and write the methods that your CSMS has an API for. Then
@@ -90,6 +101,7 @@ It starts from a copy of [template/](template/doc.go).
 | CSMS | Version | OCPP | Where | Maintainer |
 | --- | --- | --- | --- | --- |
 | [CitrineOS](https://github.com/citrineos) | v2.1.0 | 1.6, 2.0.1, 2.1 | [citrineos/](citrineos/doc.go) | Alexis Sánchez |
+| [EVtivity](https://github.com/EVtivity/evtivity-csms) | 0.1.56 | 1.6 | [evtivity/](evtivity/doc.go) | Alexis Sánchez |
 
 An adapter can also stay in the repository of its author. Open a pull request
 that adds a line for it here.
