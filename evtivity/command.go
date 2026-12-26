@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -16,8 +17,7 @@ import (
 // answers a command only when the station has answered it.
 const commandWait = 2 * time.Second
 
-// The keys of ChangeConfiguration.req that EVtivity sends only through an API
-// of their own (OCPP 1.6 Security Whitepaper, section 3).
+// The configuration keys that EVtivity sends only through an API of their own.
 const (
 	keyPassword        = "AuthorizationKey"
 	keySecurityProfile = "SecurityProfile"
@@ -68,18 +68,16 @@ func commandRequest(
 	action string,
 	payload json.RawMessage,
 ) (apiRequest, error) {
-	if row.OCPPProtocol == protocol16 && action == "ChangeConfiguration" {
-		request, special, err := securityRequest(row, payload)
-		if special || err != nil {
-			return request, err
-		}
+	request, special, err := securityRequest(row, action, payload)
+	if special || err != nil {
+		return request, err
 	}
 
 	body := map[string]json.RawMessage{}
 
-	err := json.Unmarshal(payload, &body)
+	err = decode(payload, &body)
 	if err != nil {
-		return apiRequest{}, fmt.Errorf("decode the payload: %w", err)
+		return apiRequest{}, err
 	}
 
 	//nolint:errchkjson // a string always has a JSON form
@@ -97,36 +95,26 @@ func commandRequest(
 }
 
 // securityRequest returns the request that changes the password or the
-// security profile. It reports false for each other key.
+// security profile. It reports false for each other command.
 func securityRequest(
 	row station,
+	action string,
 	payload json.RawMessage,
 ) (apiRequest, bool, error) {
-	var change struct {
-		Key   string `json:"key"`
-		Value string `json:"value"`
-	}
+	var (
+		request apiRequest
+		err     error
+	)
 
-	err := json.Unmarshal(payload, &change)
-	if err != nil {
-		return apiRequest{}, false, fmt.Errorf("decode the payload: %w", err)
-	}
-
-	request := apiRequest{body: nil, method: "", path: stationPath(row)}
-
-	switch change.Key {
-	case keyPassword:
-		request.method = http.MethodPost
-		request.path += "/credentials"
-		request.body, err = passwordBody(change.Value)
-	case keySecurityProfile:
-		request.method = http.MethodPatch
-		request.body, err = profileBody(change.Value)
+	switch action {
+	case "ChangeConfiguration":
+		request, err = keyRequest(row, payload)
+	case "SetVariables":
+		request, err = variableRequest(row, payload)
 	default:
-		return request, false, nil
 	}
 
-	if err != nil {
+	if err != nil || request.path == "" {
 		return apiRequest{}, false, err
 	}
 
@@ -138,23 +126,98 @@ func securityRequest(
 	return request, true, nil
 }
 
-func passwordBody(value string) (any, error) {
-	text, err := passwordText(value)
-	if err != nil {
-		return nil, err
+// keyRequest returns the request for a key of OCPP 1.6, or one without a path.
+func keyRequest(
+	row station,
+	payload json.RawMessage,
+) (apiRequest, error) {
+	var change struct {
+		Key   string `json:"key"`
+		Value string `json:"value"`
 	}
 
-	return map[string]string{"password": text}, nil
+	err := decode(payload, &change)
+	if err != nil {
+		return apiRequest{}, err
+	}
+
+	switch change.Key {
+	case keyPassword:
+		text, err := passwordText(change.Value)
+		if err != nil {
+			return apiRequest{}, err
+		}
+
+		return passwordRequest(row, text), nil
+	case keySecurityProfile:
+		profile, err := strconv.Atoi(change.Value)
+		if err != nil {
+			return apiRequest{}, fmt.Errorf("%w: security profile %q",
+				control.ErrNotSupported, change.Value)
+		}
+
+		return apiRequest{
+			body:   map[string]int{"securityProfile": profile},
+			method: http.MethodPatch, path: stationPath(row),
+		}, nil
+	default:
+		return apiRequest{body: nil, method: "", path: ""}, nil
+	}
 }
 
-func profileBody(value string) (any, error) {
-	profile, err := strconv.Atoi(value)
-	if err != nil {
-		return nil, fmt.Errorf("%w: security profile %q",
-			control.ErrNotSupported, value)
+// variableRequest returns the request for the password variable of OCPP 2.x,
+// or one without a path. A request with more variables stays a command.
+func variableRequest(
+	row station,
+	payload json.RawMessage,
+) (apiRequest, error) {
+	type name struct {
+		Name string `json:"name"`
 	}
 
-	return map[string]int{"securityProfile": profile}, nil
+	type variable struct {
+		Component name   `json:"component"`
+		Variable  name   `json:"variable"`
+		Value     string `json:"attributeValue"`
+	}
+
+	var change struct {
+		Data []variable `json:"setVariableData"`
+	}
+
+	err := decode(payload, &change)
+	if err != nil {
+		return apiRequest{}, err
+	}
+
+	for _, first := range change.Data {
+		password := variable{
+			Component: name{Name: "SecurityCtrlr"},
+			Variable:  name{Name: "BasicAuthPassword"}, Value: first.Value,
+		}
+
+		if slices.Equal(change.Data, []variable{password}) {
+			return passwordRequest(row, first.Value), nil
+		}
+	}
+
+	return apiRequest{body: nil, method: "", path: ""}, nil
+}
+
+func passwordRequest(row station, password string) apiRequest {
+	return apiRequest{
+		body:   map[string]string{"password": password},
+		method: http.MethodPost, path: stationPath(row) + "/credentials",
+	}
+}
+
+func decode(payload json.RawMessage, into any) error {
+	err := json.Unmarshal(payload, into)
+	if err != nil {
+		return fmt.Errorf("decode the payload: %w", err)
+	}
+
+	return nil
 }
 
 func errNotConnected() error {
