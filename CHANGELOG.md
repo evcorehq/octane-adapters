@@ -8,6 +8,8 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+## [v0.2.0] - 2026-12-26
+
 ### Features
 
 - Package `codetics` and the program `cmd/codetics-adapter`: the control adapter
@@ -21,7 +23,8 @@ with the section names of Conventional Changelog. The project follows
 - The rigs use an Octane that answers the commands no story waits for, so the rig
   for SteVe runs without its setting for the OCA test tool.
 - The rigs use the Octane whose stations report the transaction limits that they
-  support (OCPP 2.1, E16.FR.12).
+  support (OCPP 2.1, E16.FR.12), and whose story sends `EnterService` as a
+  default control (R04.FR.14).
 
 ## [v0.1.0] - 2026-12-26
 
