@@ -7,7 +7,8 @@
 #   1. Build Octane at the commit in rig/octane.commit.
 #   2. Make the TLS files of the run, start rig/<csms>/compose.yaml and wait
 #      until it is healthy and its OCPP-J endpoint takes connections.
-#   3. Run the stories. The report goes to results/<csms>/<run id>/.
+#   3. Check the adapter with "octane adapter check", then run the stories. The
+#      report goes to results/<csms>/<run id>/.
 #   4. Save the logs in .cache/rig/<csms>/compose.log and stop the CSMS.
 #
 # rig/<csms>/rig.env holds the settings of the CSMS. A value in the
@@ -97,7 +98,10 @@ for address in "${RIG_ENDPOINT}" "${RIG_CONTROL:=http://localhost:8100}"; do
   exit 1
 done
 
-# 3. Run the stories.
+# 3. Check the adapter, then run the stories.
+"${cache}/bin/octane" adapter check "${RIG_CONTROL}" \
+  --csms-endpoint "${RIG_ENDPOINT}"
+
 flags=(--csms-endpoint "${RIG_ENDPOINT}" --control-endpoint "${RIG_CONTROL}")
 if [[ -n "${RIG_BASIC_AUTH_ENDPOINT:-}" ]]; then
   flags+=(--csms-basic-auth-endpoint "${RIG_BASIC_AUTH_ENDPOINT}")

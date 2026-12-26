@@ -26,16 +26,27 @@ with the section names of Conventional Changelog. The project follows
   rules for an adapter in this repository are in `CONTRIBUTING.md`.
 - Package `evtivity` and the program `cmd/evtivity-adapter`: the control adapter
   for EVtivity CSMS 0.1.56, for stations of OCPP 1.6.
+- Package `steve` and the program `cmd/steve-adapter`: the control adapter for
+  SteVe 3.15.0, for stations of OCPP 1.6. It uses the REST API, and the web
+  pages for what the API lacks.
 - `rig/run.sh`: starts a CSMS and its adapter in Docker and runs Octane stories
-  against it. `rig/evtivity/` is the first one.
+  against it. `rig/evtivity/` and `rig/steve/` start the CSMSs. Before the
+  stories it runs `octane adapter check` against the adapter.
 - Package `citrineos` and the program `cmd/citrineos-adapter`: the control
   adapter for CitrineOS v2.1.0, with its `Dockerfile`. They come from
   `evcorehq/ocpp-conformance`.
 
+### Bug Fixes
+
+- Package `control`: the registration of a station without an `ocppVersion` gets
+  `400 invalid_request`, as the OpenAPI file of the contract says, and no longer
+  `501`.
+
 ### Build System
 
-- The workflow "Rig" runs the boot and connection stories of Octane against
-  EVtivity.
+- The workflow "Rig" checks the adapters for EVtivity and SteVe with
+  `octane adapter check`, and runs the boot and connection stories of Octane
+  against both CSMSs.
 - Add the shared tooling of the evcore Go repositories: CI (lint, tests with
   the race detector, API diff), Makefile, release script, docs layout,
   AGENTS.md and the license files.

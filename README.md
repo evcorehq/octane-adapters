@@ -9,7 +9,7 @@
 and the SDK to write one.
 
 > **Status:** unfinished, before the first release. It has adapters for
-> CitrineOS and, for OCPP 1.6, EVtivity. More come next.
+> CitrineOS and, for OCPP 1.6, EVtivity and SteVe. More come next.
 > The API can change in any commit, so other repositories pin this module by
 > commit until v1.0.0.
 > [CHANGELOG.md](CHANGELOG.md) lists each change.
@@ -46,6 +46,8 @@ every piece can be used alone, by any project.
 | [cmd/citrineos-adapter/](cmd/citrineos-adapter/main.go) | The control adapter program for CitrineOS |
 | [evtivity/](evtivity/doc.go) | The EVtivity CSMS 0.1.56 target, through its public REST API |
 | [cmd/evtivity-adapter/](cmd/evtivity-adapter/main.go) | The control adapter program for EVtivity |
+| [steve/](steve/doc.go) | The SteVe 3.15.0 target, through its REST API and its web pages |
+| [cmd/steve-adapter/](cmd/steve-adapter/main.go) | The control adapter program for SteVe |
 | [template/](template/doc.go), [cmd/template-adapter/](cmd/template-adapter/main.go) | The start of a new adapter, to copy |
 | [docs/write-an-adapter.md](docs/write-an-adapter.md) | The guide to write an adapter |
 | [rig/](rig/run.sh) | A compose file for each CSMS, and the script that runs Octane stories against it |
@@ -102,6 +104,7 @@ It starts from a copy of [template/](template/doc.go).
 | --- | --- | --- | --- | --- |
 | [CitrineOS](https://github.com/citrineos) | v2.1.0 | 1.6, 2.0.1, 2.1 | [citrineos/](citrineos/doc.go) | Alexis Sánchez |
 | [EVtivity](https://github.com/EVtivity/evtivity-csms) | 0.1.56 | 1.6 | [evtivity/](evtivity/doc.go) | Alexis Sánchez |
+| [SteVe](https://github.com/steve-community/steve) | 3.15.0 | 1.6 | [steve/](steve/doc.go) | Alexis Sánchez |
 
 An adapter can also stay in the repository of its author. Open a pull request
 that adds a line for it here.
