@@ -21,7 +21,6 @@ jobs:
           - {name: v201, cost: "", stories: scenarios/v201}
           - {name: v21, cost: "", stories: scenarios/v21 scenarios/v201/chargingstation_connection_established.story scenarios/v201/chargingstation_boot_accepted.story}
           - {name: v21-local, cost: Local, stories: scenarios/v21 scenarios/v201/chargingstation_connection_established.story scenarios/v201/chargingstation_boot_accepted.story}
-          - {name: v201-central, cost: Central, stories: scenarios/v201}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

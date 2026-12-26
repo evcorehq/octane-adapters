@@ -56,15 +56,10 @@ type station struct {
 	CostMode        string   `json:"cost_mode,omitempty"`
 	AllowedVersions []string `json:"allowed_versions"`
 	SecurityProfile int      `json:"security_profile"`
-}
-
-// password is the password of a station: text, or bytes as hexadecimal digits.
-// Without both, the CSMS clears the password.
-//
-//nolint:tagliatelle // the names of the API
-type password struct {
-	Text *string `json:"password,omitempty"`
-	Hex  *string `json:"password_hex,omitempty"`
+	// Password is text, and PasswordHex the same in hexadecimal digits. The
+	// CSMS takes one of them.
+	Password    *string `json:"password,omitempty"`
+	PasswordHex *string `json:"password_hex,omitempty"`
 }
 
 // New returns a [Target] for cfg.
@@ -80,8 +75,10 @@ func New(cfg Config) (*Target, error) {
 	return &Target{Unsupported: control.Unsupported{}, cfg: cfg}, nil
 }
 
-// RegisterStation creates the station, or updates it when it exists. The CSMS
-// then accepts its BootNotification.
+// RegisterStation creates the station. It deletes a station with the same id
+// first, with all that the CSMS knows about it. No other call of the API clears
+// a password that the CSMS sent to the station, and the CSMS then refuses a
+// station that connects without one.
 func (t *Target) RegisterStation(
 	ctx context.Context,
 	stationID string,
@@ -93,28 +90,22 @@ func (t *Target) RegisterStation(
 			control.ErrNotSupported)
 	}
 
+	err := t.send(ctx, http.MethodDelete, stationPath(stationID), nil, nil)
+	if err != nil && !errors.Is(err, control.ErrUnknownStation) {
+		return err
+	}
+
 	body := station{
 		Identity: stationID, Name: stationID, BootPolicy: "Accepted",
 		CostMode: t.cfg.CostMode, AllowedVersions: []string{wanted.OCPPVersion},
 		SecurityProfile: wanted.SecurityProfile,
+		Password:        wanted.BasicAuthPassword, PasswordHex: nil,
 	}
-
-	err := t.send(ctx, http.MethodPatch, stationPath(stationID), body, nil)
-	if errors.Is(err, control.ErrUnknownStation) {
-		err = t.send(ctx, http.MethodPost, "/stations", body, nil)
-	}
-
-	if err != nil {
-		return err
-	}
-
-	secret := password{Text: wanted.BasicAuthPassword, Hex: nil}
 	if wanted.OCPPVersion == control.Version16 {
-		secret = password{Text: nil, Hex: wanted.BasicAuthPassword}
+		body.Password, body.PasswordHex = nil, wanted.BasicAuthPassword
 	}
 
-	return t.send(ctx, http.MethodPut,
-		stationPath(stationID)+"/password", secret, nil)
+	return t.send(ctx, http.MethodPost, "/stations", body, nil)
 }
 
 // SetBootNotification sets the status that the CSMS answers with.
