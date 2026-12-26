@@ -19,9 +19,8 @@
 // accepted token gets the same driver, which [Target] makes when it is absent.
 //
 // EVtivity sends commands of its own after a boot, such as SetVariables with
-// its meter value interval, or GetBaseReport. No setting stops them, so one can
-// arrive in place of the command that a story waits for. Run such a story
-// again.
+// its meter value interval, or GetBaseReport. No setting stops them, and OCPP
+// allows them. A station of Octane answers them.
 //
 // EVtivity has no API for these steps, so they get
 // [github.com/evcorehq/octane-adapters/control.ErrNotSupported]:

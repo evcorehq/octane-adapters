@@ -9,7 +9,8 @@
 and the SDK to write one.
 
 > **Status:** v0.1.0, the first release. It has adapters for CitrineOS, EVtivity
-> and SteVe. The Go API can change in any minor release until v1.0.0.
+> and SteVe. The next release adds one for Codetics OCPP. The Go API can change in
+> any minor release until v1.0.0.
 > [CHANGELOG.md](CHANGELOG.md) lists each change.
 
 ## Overview
@@ -42,6 +43,8 @@ every piece can be used alone, by any project.
 | [control/](control/doc.go) | The SDK: a Go package that serves the control contract for any CSMS, given a CSMS-specific target |
 | [citrineos/](citrineos/doc.go) | The CitrineOS v2.1.0 target, through the public REST and GraphQL APIs of CitrineOS |
 | [cmd/citrineos-adapter/](cmd/citrineos-adapter/main.go) | The control adapter program for CitrineOS |
+| [codetics/](codetics/doc.go) | The Codetics OCPP 1.0.0 target, through its public HTTP API |
+| [cmd/codetics-adapter/](cmd/codetics-adapter/main.go) | The control adapter program for Codetics OCPP |
 | [evtivity/](evtivity/doc.go) | The EVtivity CSMS 0.1.56 target, through its public REST API |
 | [cmd/evtivity-adapter/](cmd/evtivity-adapter/main.go) | The control adapter program for EVtivity |
 | [steve/](steve/doc.go) | The SteVe 3.15.0 target, through its REST API and its web pages |
@@ -84,7 +87,8 @@ docker run --publish 127.0.0.1:8100:8100 \
   ghcr.io/evcorehq/octane-adapters/steve-adapter:latest
 ```
 
-The images are `citrineos-adapter`, `evtivity-adapter` and `steve-adapter`.
+The images are `citrineos-adapter`, `evtivity-adapter` and `steve-adapter`, and
+`codetics-adapter` from the next release on.
 
 Each program lists its settings, such as
 [citrineos-adapter](cmd/citrineos-adapter/main.go). When you
@@ -117,6 +121,7 @@ your CSMS.
 | CSMS | Version | OCPP | Where | Maintainer |
 | --- | --- | --- | --- | --- |
 | [CitrineOS](https://github.com/citrineos) | v2.1.0 | 1.6, 2.0.1, 2.1 | [citrineos/](citrineos/doc.go) | Alexis Sánchez |
+| [Codetics OCPP](https://github.com/codetics-software/codetics-ocpp-rust) | 1.0.0 | 1.6, 2.0.1, 2.1 | [codetics/](codetics/doc.go) | Alexis Sánchez |
 | [EVtivity](https://github.com/EVtivity/evtivity-csms) | 0.1.56 | 1.6, 2.0.1, 2.1 | [evtivity/](evtivity/doc.go) | Alexis Sánchez |
 | [SteVe](https://github.com/steve-community/steve) | 3.15.0 | 1.6 | [steve/](steve/doc.go) | Alexis Sánchez |
 

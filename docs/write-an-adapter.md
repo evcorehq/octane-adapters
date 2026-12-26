@@ -227,8 +227,9 @@ Add a folder `rig/mycsms/` with two files:
 - `rig.env` holds the addresses for stations and the stories to run.
 
 [rig/evtivity/](../rig/evtivity/compose.yaml) uses the images of the CSMS, and
-[rig/steve/](../rig/steve/compose.yaml) builds the CSMS from its source. Then one
-command starts everything, runs the stories and stops it:
+[rig/steve/](../rig/steve/compose.yaml) builds the CSMS from its source.
+[rig/codetics/](../rig/codetics/compose.yaml) does the same for a CSMS without a
+Dockerfile. Then one command starts everything, runs the stories and stops it:
 
 ```sh
 rig/run.sh mycsms
@@ -289,7 +290,7 @@ Read these before you write code:
 | The interface to implement, and its errors | `go doc -all github.com/evcorehq/octane-adapters/control` |
 | The start of the code, to copy | [template/target.go](../template/target.go), [cmd/template-adapter/main.go](../cmd/template-adapter/main.go) |
 | Its tests, to change | [template/target_functional_test.go](../template/target_functional_test.go) |
-| A finished adapter for a REST API | [evtivity/](../evtivity/doc.go) |
+| Two finished adapters for a REST API: one route for each action, and one route for all of them | [evtivity/](../evtivity/doc.go), [codetics/](../codetics/doc.go) |
 | The requests of Octane, field by field | [openapi.yaml](https://raw.githubusercontent.com/evcorehq/octane/master/docs/control-contract/openapi.yaml) of the control contract |
 | The rules of this repository, when you work in it | [AGENTS.md](../AGENTS.md) |
 
