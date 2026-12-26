@@ -38,6 +38,8 @@ with the section names of Conventional Changelog. The project follows
 
 ### Bug Fixes
 
+- Package `citrineos` stores the OrganizationName of a station of OCPP 2.0.1 or
+  2.1. CitrineOS signs a certificate of the station only with it.
 - Package `control`: the registration of a station without an `ocppVersion` gets
   `400 invalid_request`, as the OpenAPI file of the contract says, and no longer
   `501`.
