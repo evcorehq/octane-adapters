@@ -44,10 +44,6 @@ services:
       # The password of the user "admin", for the web pages and for the REST API.
       AUTH_PASSWORD: rig-only-web
       WEBAPI_VALUE: rig-only-api
-      # A setting of SteVe for the test tool of the OCA (OCTT). Without it, SteVe
-      # sends its own GetConfiguration after each boot and each accepted
-      # ChangeConfiguration. A story that waits for another command fails then.
-      STEVE_OCPP_OCTTQUIRKSENABLED: "true"
     ports:
       - "8180:8180"
     healthcheck:

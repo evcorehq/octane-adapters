@@ -12,6 +12,8 @@ with the section names of Conventional Changelog. The project follows
 
 - The Release workflow accepts only a signed tag again. The tag v0.1.0 has no
   signature and stays as it is.
+- The rigs use an Octane that answers the commands no story waits for, so the rig
+  for SteVe runs without its setting for the OCA test tool.
 
 ## [v0.1.0] - 2026-12-26
 
