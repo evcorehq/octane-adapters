@@ -219,7 +219,11 @@ CI runs the same commands. Run `make check` before pushing.
 - Levels: functional. No unit tests yet: an adapter talks to a CSMS over
   HTTP, so its tests use `httptest`.
 - Functional tests: `control/*_functional_test.go` drive the control contract
-  handler on `httptest` with a fake `Target`.
+  handler on `httptest` with a fake `Target`, and `control.Run` on a real
+  listener. `citrineos/target_functional_test.go` runs the CitrineOS target
+  against the fake CitrineOS of `citrineos/fake_functional_test.go`.
+  `cmd/citrineos-adapter/main_functional_test.go` starts the program and stops
+  it.
 - Integration tests: none. This module holds no SQL.
 - End-to-end tests: none yet. Each adapter brings a run of Octane stories
   against its CSMS in Docker.

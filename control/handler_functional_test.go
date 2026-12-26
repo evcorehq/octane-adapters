@@ -30,6 +30,7 @@ const (
 	bodyStation        = `{"ocppVersion":"1.6"}`
 	bodyAccepted       = `{"status":"Accepted"}`
 	codeInvalid        = "invalid_request"
+	codeNoSupport      = "not_supported"
 	headerAuth         = "Authorization"
 	bootInterval       = 300
 	tooLongIDTag       = 21
@@ -439,7 +440,7 @@ func invalidCases() []invalidCase {
 		{
 			"version", http.MethodPut, pathStation,
 			`{"ocppVersion":"2.0"}`, http.StatusNotImplemented,
-			"not_supported",
+			codeNoSupport,
 		},
 		{
 			"station body", http.MethodPut, pathStation, `{`,
@@ -557,7 +558,7 @@ func TestTargetErrors(t *testing.T) {
 			fmt.Errorf("x: %w", control.ErrUnknownStation), "unknown_station",
 			http.StatusNotFound,
 		},
-		{control.ErrNotSupported, "not_supported", http.StatusNotImplemented},
+		{control.ErrNotSupported, codeNoSupport, http.StatusNotImplemented},
 		{control.ErrCSMSRefused, "csms_refused", http.StatusBadGateway},
 		{
 			control.ErrCSMSUnavailable, "csms_unavailable",

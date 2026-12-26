@@ -8,8 +8,10 @@
 // from this contract; it comes from the OCPP-J wire.
 //
 // A control adapter is a program that serves the contract for one CSMS.
-// [NewHandler] turns a [Target], the CSMS-specific part, into an
-// [net/http.Handler] that serves the contract:
+// Write a [Target], the CSMS-specific part, and embed [Unsupported] in it for
+// the operations that your CSMS has no API for. [Run] serves the contract with
+// that Target. [NewHandler] returns only the [net/http.Handler], for a program
+// with its own server. The contract has these operations:
 //
 //   - Register a station:
 //     PUT /v1/stations/{stationId}, answer 204.
