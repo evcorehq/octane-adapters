@@ -24,8 +24,22 @@ the code needs it, and give the reason.
 
 ## Adapters
 
-The guide and the rules for a new adapter are not written yet. Until then,
-open an issue that names the CSMS and its public API.
+[Write a control adapter](docs/write-an-adapter.md) is the guide. An adapter
+can join this repository when:
+
+- it uses only the public API of the CSMS, and no code of the CSMS is changed
+  or copied here;
+- it names the version of the CSMS that it was tested with;
+- a compose file in `rig/<csms>/` starts that version, with test credentials
+  only;
+- CI runs Octane's boot and connection stories against it, and they pass;
+- a person is its maintainer and is named in the README;
+- its author accepts the [Contributor License Agreement](CLA.md).
+
+When an adapter has no maintainer any more, it moves out of this repository.
+
+An adapter can also stay in your own repository, in any language and under any
+license. Open a pull request that adds a line to the README.
 
 ## What to include in PRs
 
