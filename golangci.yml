@@ -86,6 +86,8 @@ linters:
             # against the spec with them.
             - github.com/evcorehq/ocpp16types
             - github.com/evcorehq/ocpp21types
+            # The OCSP responder of the lab (ADR 0001).
+            - golang.org/x/crypto/ocsp
             # Add an entry, with its reason, in the commit that first
             # imports it.
   exclusions:

@@ -10,4 +10,7 @@
 // The SDK is package control. The module is unfinished: more
 // adapters come next, one package for each CSMS. Package citrineos is the
 // first.
+//
+// Package lab plays the other parties that some stories need, such as an OCSP
+// responder.
 package octaneadapters

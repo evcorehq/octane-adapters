@@ -10,7 +10,8 @@ To write an adapter for a CSMS, follow the section
 ## What this repository is
 
 `octane-adapters` holds the control adapters that let Octane test a CSMS,
-and the SDK to write one.
+and the SDK to write one. It also holds the lab: the program that plays the other
+parties of some stories, such as an OCSP responder ([ADR 0001](docs/adr/0001-lab-program.md)).
 
 It holds nothing else:
 
@@ -36,6 +37,7 @@ reading the spec.
 | CSMS | The Central System under test |
 | Control contract | The HTTP requests that Octane sends for an operator step (Octane ADR 0021 and 0031) |
 | Control adapter | The program that serves the control contract for one CSMS |
+| Lab | The program that plays the parties next to a CSMS and a station. It knows no CSMS |
 | Target | The Go value that does the operator steps through the API of one CSMS |
 
 ## Prerequisites

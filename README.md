@@ -48,6 +48,7 @@ every piece can be used alone, by any project.
 | [cmd/evtivity-adapter/](cmd/evtivity-adapter/main.go) | The control adapter program for EVtivity |
 | [steve/](steve/doc.go) | The SteVe 3.15.0 target, through its REST API and its web pages |
 | [cmd/steve-adapter/](cmd/steve-adapter/main.go) | The control adapter program for SteVe |
+| [lab/](lab/doc.go), [cmd/lab/](cmd/lab/main.go) | The lab: an OCSP responder with contract certificates, and a log server, for the stories that need them |
 | [template/](template/doc.go), [cmd/template-adapter/](cmd/template-adapter/main.go) | The start of a new adapter, to copy |
 | [docs/write-an-adapter.md](docs/write-an-adapter.md) | The guide to write an adapter |
 | [rig/](rig/run.sh) | A compose file for each CSMS, and the script that runs Octane stories against it |
@@ -93,6 +94,11 @@ Each program lists its settings, such as
 [citrineos-adapter](cmd/citrineos-adapter/main.go). When you
 set `CONTROL_TOKEN`, give Octane the same value in `OCTANE_CONTROL_TOKEN`.
 
+Some stories of OCPP 2.1 need more than a CSMS: an OCSP responder that knows a
+contract certificate, or a server that takes a log. The program `lab` plays these
+parties for any CSMS, and gives Octane their values. See
+[docs/lab.md](docs/lab.md).
+
 To run stories against a CSMS in Docker, with its adapter, use `rig/run.sh`. It
 needs Docker, Git, OpenSSL and Go:
 
@@ -136,6 +142,7 @@ modules:
 | --- | --- |
 | [github.com/evcorehq/ocpp16types](https://pkg.go.dev/github.com/evcorehq/ocpp16types) | The OCPP 1.6 types: the SDK checks every value against the spec with them |
 | [github.com/evcorehq/ocpp21types](https://pkg.go.dev/github.com/evcorehq/ocpp21types) | The OCPP 2.1 types: the same check for an id token of OCPP 2.x |
+| [golang.org/x/crypto](https://pkg.go.dev/golang.org/x/crypto/ocsp) | The OCSP responder of the lab: the standard library has none |
 
 ## Documentation
 
