@@ -118,6 +118,8 @@ the coverage floor `COVER_FLOOR`.
 - **Definition of done.** A change updates the tests, examples, godoc,
   `doc.go`, README and a line under `Unreleased` in `CHANGELOG.md`, in the
   same pull request.
+- **Every release updates the README and the website.** The website is in
+  `website/` of `evcorehq/octane`. `CONTRIBUTING.md` lists the steps.
 - **Open points.** When the plan leaves a point open that changes an API,
   stored data or a certification result, write your reading as "Proposal"
   in the ADR or pull request. Do not settle it alone.

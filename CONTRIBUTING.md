@@ -115,12 +115,18 @@ Only the maintainer releases, from a machine with GPG set up, because every
 tag is signed and annotated.
 
 1. Move the `Unreleased` lines of `CHANGELOG.md` to a new section for the
-   version, in a pull request, and merge it.
+   version, in a pull request, and merge it. The same pull request updates
+   `README.md`: versions, install commands, adapters and limits.
 2. Run `make release-check` on `main` and check the suggested version.
 3. Run `scripts/release.sh vX.Y.Z` on an up-to-date `main`. The script checks
    the tree, finds the `CHANGELOG.md` section of the version, runs
    `make check test`, creates the signed tag, pushes it and publishes the
    GitHub release with that section as notes.
+4. Update the Octane website, in `website/` of the
+   [octane repository](https://github.com/evcorehq/octane): the page
+   of the ready adapters, the guide "Build an adapter", and the version of this
+   module in `website/examples/go/go.mod`. The release is done when
+   the site shows it.
 
 The Release workflow checks that a pushed `v*` tag is annotated and that
 `git tag -v` accepts its signature, using the GPG keys of the maintainer's
