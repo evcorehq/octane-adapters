@@ -31,6 +31,7 @@ const (
 	noProfile      = 0
 	profile2       = 2
 	oneResult      = 1
+	first          = 0
 	oneMinute      = 60
 	waitForCommand = 10 * time.Second
 
@@ -38,6 +39,7 @@ const (
 	patchStation    = "PATCH " + stationURL + " "
 	postReset       = "POST " + stationURL + "/ocpp/Reset"
 	sentReset       = postReset + " " + softReset
+	deleteStation   = "DELETE " + stationURL + " "
 	setPassword     = "PUT " + stationURL + "/password "
 	listRunning     = "GET " + stationURL + "/transactions?active=true&limit=1 "
 	storeToken      = "PUT /api/v1/id-tokens " //nolint:gosec // a path
@@ -297,6 +299,43 @@ func TestRegisterNewStation(t *testing.T) {
 	if !slices.Equal(csms.requests, want) || csms.auth != "" {
 		t.Errorf("requests %q, want %q; Authorization %q",
 			csms.requests, want, csms.auth)
+	}
+}
+
+// The CSMS keeps the settings that a command changed, so the next registration
+// deletes the station, once.
+func TestRegisterAfterNewSettings(t *testing.T) {
+	t.Parallel()
+
+	for status, want := range map[int]error{
+		http.StatusNoContent:           nil,
+		http.StatusNotFound:            nil,
+		http.StatusInternalServerError: control.ErrCSMSRefused,
+	} {
+		csms := &fakeCSMS{ //nolint:exhaustruct_v5 // no request yet
+			answers: map[string]int{"DELETE " + stationURL: status},
+		}
+		target := newTarget(t, csms, nil)
+
+		_ = target.SendCommand(t.Context(), stationID,
+			"SetNetworkProfile", json.RawMessage(noMembers))
+		csms.requests = nil
+
+		err := target.RegisterStation(t.Context(), stationID,
+			station(control.Version16, noProfile, nil))
+		if !errors.Is(err, want) || csms.requests[first] != deleteStation {
+			t.Errorf("status %d: error = %v, want %v; requests %q",
+				status, err, want, csms.requests)
+		}
+
+		csms.requests = nil
+
+		_ = target.RegisterStation(t.Context(), stationID,
+			station(control.Version16, noProfile, nil))
+		if (csms.requests[first] == deleteStation) != (want != nil) {
+			t.Errorf("status %d: requests %q the second time",
+				status, csms.requests)
+		}
 	}
 }
 
