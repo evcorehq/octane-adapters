@@ -8,8 +8,6 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
-## [v0.1.0] - 2026-12-26
-
 ### Features
 
 - Package `control`: the SDK for a control adapter in Go. It serves Octane's
