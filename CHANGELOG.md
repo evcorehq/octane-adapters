@@ -13,6 +13,14 @@ with the section names of Conventional Changelog. The project follows
 - Package `control`: the SDK for a control adapter in Go. It serves Octane's
   control contract, version 1 (Octane ADR 0021 and 0031), for any CSMS, given a
   `Target` for it. It comes from `evcorehq/ocpp-conformance`.
+- `control.Unsupported`: a `Target` that supports nothing. An adapter embeds it
+  and writes only the operations that its CSMS has an API for.
+- `control.Run`: serves the contract until its context ends, with the listen
+  address and the bearer token from the environment, one log line for each
+  request and a clean stop.
+- Package `citrineos` and the program `cmd/citrineos-adapter`: the control
+  adapter for CitrineOS v2.1.0, with its `Dockerfile`. They come from
+  `evcorehq/ocpp-conformance`.
 
 ### Build System
 

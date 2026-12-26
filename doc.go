@@ -7,6 +7,7 @@
 // public API of one CSMS. It serves the control contract, the HTTP requests
 // that Octane sends to every adapter.
 //
-// The SDK is package control. The module is unfinished: the adapters come next,
-// one package for each CSMS.
+// The SDK is package control. The module is unfinished: more
+// adapters come next, one package for each CSMS. Package citrineos is the
+// first.
 package octaneadapters

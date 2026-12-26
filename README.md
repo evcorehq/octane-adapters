@@ -8,7 +8,8 @@
 `octane-adapters` holds the control adapters that let Octane test a CSMS,
 and the SDK to write one.
 
-> **Status:** unfinished, before the first release. The adapters come next.
+> **Status:** unfinished, before the first release. It has one adapter, for
+> CitrineOS. More come next.
 > The API can change in any commit, so other repositories pin this module by
 > commit until v1.0.0.
 > [CHANGELOG.md](CHANGELOG.md) lists each change.
@@ -41,6 +42,9 @@ every piece can be used alone, by any project.
 | Path | What it holds |
 | --- | --- |
 | [control/](control/doc.go) | The SDK: a Go package that serves the control contract for any CSMS, given a CSMS-specific target |
+| [citrineos/](citrineos/doc.go) | The CitrineOS v2.1.0 target, through the public REST and GraphQL APIs of CitrineOS |
+| [cmd/citrineos-adapter/](cmd/citrineos-adapter/main.go) | The control adapter program for CitrineOS |
+| [Dockerfile](Dockerfile) | The image of one adapter program, chosen with the build argument `ADAPTER` |
 
 ## Requirements
 
@@ -54,13 +58,29 @@ go get github.com/evcorehq/octane-adapters
 
 ## Usage
 
-There is no adapter to run yet. The one for CitrineOS moves here from
-[ocpp-conformance](https://github.com/evcorehq/ocpp-conformance) next.
+Run the adapter for CitrineOS, and give its address to Octane:
 
-To write an adapter in Go, implement
-[`control.Target`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Target)
-for your CSMS and pass it to `control.NewHandler`. The package checks every
-request against the OCPP rules, and writes every answer of the contract.
+```sh
+CONTROL_LISTEN_ADDRESS=127.0.0.1:8100 \
+CITRINEOS_API_URL=http://localhost:8080 \
+CITRINEOS_GRAPHQL_URL=http://localhost:8090/v1/graphql \
+  go run github.com/evcorehq/octane-adapters/cmd/citrineos-adapter@main
+
+octane run --control-endpoint http://127.0.0.1:8100 ...
+```
+
+The [program](cmd/citrineos-adapter/main.go) lists all its settings. When you
+set `CONTROL_TOKEN`, give Octane the same value in `OCTANE_CONTROL_TOKEN`.
+
+To write an adapter in Go, embed
+[`control.Unsupported`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Unsupported)
+in your own type and write the methods that your CSMS has an API for. Then
+pass it to
+[`control.Run`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Run).
+The package checks every request against the OCPP rules, and writes every
+answer of the contract. The
+[package example](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#example-package)
+shows the smallest adapter.
 
 ## Dependencies
 
