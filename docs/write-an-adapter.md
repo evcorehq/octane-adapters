@@ -118,6 +118,17 @@ repository:
 - **Its search finds parts of a text.** Compare the whole id in each row.
 - **It keeps its settings in memory for some time.** Do not change a setting
   for one story. Set it before the CSMS starts.
+- **It numbers some requests itself**, such as the `reservationId` or the
+  `requestId`. That is right: a story reads the number on the wire. Say it in
+  the documentation of the adapter.
+- **It has no API for a step, only a web page.** An adapter can use the page: sign
+  in, read the hidden token of the form, and send the form. Keep the session,
+  and sign in again when the CSMS shows the page to sign in. Look for the message
+  of an error in the answer, because its status is often 200.
+- **It has its own names for the members of a command.** Return
+  `ErrNotSupported` for a member that has no name there.
+- **It sends its own configuration after each boot.** You cannot stop that in an
+  adapter. Look for a setting of the CSMS, such as one for certification tools.
 - **It keeps a command for a station that is not connected.** The command would
   reach a later story. Turn that off, and return `ErrCSMSRefused`.
 
@@ -161,16 +172,31 @@ curl -i -X PUT http://127.0.0.1:8100/v1/id-tokens/BLOCKED01 \
 You get `204`, or a JSON body that says what failed. Check in your CSMS that the
 token is there.
 
+Then let [Octane](https://github.com/evcorehq/octane) send each operation, and
+requests that the contract forbids:
+
+```sh
+octane adapter check http://127.0.0.1:8100 --csms-endpoint ws://localhost:9000
+```
+
+Each line says `works`, `not supported` or `breaks the contract`. The adapter is
+ready for stories when no line says `breaks the contract`. With
+`--csms-endpoint`, the last line shows that a command arrives at a station.
+
 ## 6. Run stories
 
-Get [Octane](https://github.com/evcorehq/octane) and run one story for each step.
-Start with the boot, because each other story needs it:
+Run one story for each step. Start with the boot, because each other story needs
+it:
 
 ```sh
 octane run scenarios/v16/boot_sequence_accepted.story \
   --csms-endpoint ws://localhost:9000 \
   --control-endpoint http://127.0.0.1:8100
 ```
+
+To write the addresses only once, put them into a
+[connection profile](https://github.com/evcorehq/octane/blob/master/website/docs/concepts/profiles.md)
+and use `--connection`.
 
 | Step | A story of OCPP 1.6 to try, in `scenarios/v16/` |
 | --- | --- |
@@ -199,8 +225,9 @@ Add a folder `rig/mycsms/` with two files:
   read its files from `.cache/rig/tls`; `rig/make-certificates.sh` lists them.
 - `rig.env` holds the addresses for stations and the stories to run.
 
-[rig/evtivity/](../rig/evtivity/compose.yaml) is an example. Then one command
-starts everything, runs the stories and stops it:
+[rig/evtivity/](../rig/evtivity/compose.yaml) uses the images of the CSMS, and
+[rig/steve/](../rig/steve/compose.yaml) builds the CSMS from its source. Then one
+command starts everything, runs the stories and stops it:
 
 ```sh
 rig/run.sh mycsms
@@ -216,7 +243,9 @@ Your adapter can join this repository or stay in yours. The rules are in
 ## In another language
 
 An adapter is an HTTP server with JSON bodies, so any language works. Octane
-defines the contract in
+describes the contract in an
+[OpenAPI file](https://github.com/evcorehq/octane/blob/master/docs/control-contract/openapi.yaml),
+from which many tools make the server code. The reasons are in
 [ADR 0021](https://github.com/evcorehq/octane/blob/master/docs/adr/0021-control-contract.md)
 and
 [ADR 0031](https://github.com/evcorehq/octane/blob/master/docs/adr/0031-operator-steps-of-ocpp-2-1.md).
