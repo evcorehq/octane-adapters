@@ -125,7 +125,8 @@ tag is signed and annotated.
 4. Update the Octane website, in `website/` of the
    [octane repository](https://github.com/evcorehq/octane): the page
    of the ready adapters, the guide "Build an adapter", and the version of this
-   module in `website/examples/go/go.mod`. The release is done when the site shows it.
+   module in `website/examples/go/go.mod`. The release is done when
+   the site shows it.
 
 The Release workflow checks that a pushed `v*` tag is annotated and that
 `git tag -v` accepts its signature, using the GPG keys of the maintainer's
