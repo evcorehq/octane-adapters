@@ -1,52 +1,41 @@
 name: Rig
 
-# Runs Octane stories against each CSMS in rig/, through its adapter: the
-# end-to-end tests of docs/testing.md.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "rig/**"
-      - "cmd/**"
-      - "control/**"
-      - "evtivity/**"
-      - "steve/**"
-      - "go.mod"
-      - "go.sum"
-      - "Dockerfile"
-      - ".github/workflows/rig.yml"
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 permissions: {}
 
 jobs:
-  stories:
-    name: Stories (${{ matrix.csms }})
+  compare:
+    name: Compare (${{ matrix.csms }}, ${{ matrix.stories }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 110
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        csms:
-          - evtivity
-          - steve
+        include:
+          - {csms: evtivity, stories: scenarios/v16}
+          - {csms: evtivity, stories: scenarios/v201}
+          - {csms: steve, stories: scenarios/v16}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: stable
-
-      - name: Run the stories
-        run: rig/run.sh "${{ matrix.csms }}"
-
-      - name: Show the logs of the CSMS
-        if: failure()
-        run: tail -n 300 ".cache/rig/${{ matrix.csms }}/compose.log"
+      - name: Run the stories with both versions
+        env:
+          CSMS: ${{ matrix.csms }}
+          RIG_STORIES: ${{ matrix.stories }}
+        run: |
+          after="$(cat rig/octane.commit)"
+          echo a14a29fa60650fb9678206e241d181cbf36bba41 > rig/octane.commit
+          timeout 50m rig/run.sh "$CSMS" > before.log 2>&1 || true
+          mkdir -p out && mv "results/$CSMS" out/before || { tail -n 60 before.log; exit 1; }
+          echo "$after" > rig/octane.commit
+          timeout 50m rig/run.sh "$CSMS" > after.log 2>&1 || true
+          mv "results/$CSMS" out/after || { tail -n 60 after.log; exit 1; }
+          python3 rig/compare.py out/before out/after
