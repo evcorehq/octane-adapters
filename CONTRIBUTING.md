@@ -111,8 +111,8 @@ stay under one license holder and be relicensed in the future.
 
 ## Releasing
 
-Only the maintainer releases, from a machine with GPG set up, because every
-tag is signed and annotated.
+Only the maintainer releases. Every tag is annotated. A signature is preferred,
+but not required.
 
 1. Move the `Unreleased` lines of `CHANGELOG.md` to a new section for the
    version, in a pull request, and merge it.
@@ -122,10 +122,15 @@ tag is signed and annotated.
    `make check test`, creates the signed tag, pushes it and publishes the
    GitHub release with that section as notes.
 
-The Release workflow checks that a pushed `v*` tag is annotated and that
-`git tag -v` accepts its signature, using the GPG keys of the maintainer's
-GitHub account (`https://github.com/aasanchez.gpg`). It then creates the
-GitHub release from `CHANGELOG.md` if the script did not.
+The script needs a machine with GPG set up. Without one, do step 3 by hand: run
+`make check test`, then `git tag -a vX.Y.Z -m "Release vX.Y.Z"` and
+`git push origin vX.Y.Z`.
+
+The Release workflow checks that a pushed `v*` tag is annotated. If the tag has
+a signature, `git tag -v` must accept it, using the GPG keys of the maintainer's
+GitHub account (`https://github.com/aasanchez.gpg`). The workflow then creates
+the GitHub release from `CHANGELOG.md` if the script did not, and publishes the
+images.
 
 ## Code of Conduct
 

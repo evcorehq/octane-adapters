@@ -23,7 +23,7 @@ jobs:
           tag="${GITHUB_REF_NAME}"
           if [ "$(git cat-file -t "$tag")" != "tag" ]; then
             echo "Tag '$tag' is not an annotated tag object."
-            echo "Create signed, annotated tags via: git tag -s $tag -m \"...\""
+            echo "Create annotated tags via: git tag -a $tag -m \"...\""
             exit 1
           fi
 
@@ -31,19 +31,23 @@ jobs:
       # GitHub account, the same keys GitHub uses to mark a tag Verified.
       # The repository belongs to the evcorehq organization, which has no
       # GPG keys, so the account is named here.
-      # git tag -v fails on an unsigned tag, a bad signature or a signature
-      # from any other key.
-      - name: Verify the tag signature
+      # A tag without a signature is accepted. git tag -v fails on a bad
+      # signature or a signature from any other key.
+      - name: Verify the tag signature, if there is one
         env:
           OWNER: aasanchez
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
+          signature="$(git for-each-ref --format='%(contents:signature)' "refs/tags/${tag}")"
+          if [ -z "$signature" ]; then
+            echo "::notice::Tag '$tag' is annotated, but not signed."
+            exit 0
+          fi
           curl -fsSL "https://github.com/${OWNER}.gpg" -o "${RUNNER_TEMP}/maintainer.asc"
           gpg --batch --import "${RUNNER_TEMP}/maintainer.asc"
           if ! git tag -v "$tag"; then
-            echo "Tag '$tag' has no valid signature from a GPG key of ${OWNER}."
-            echo "Create signed tags via: git tag -s $tag -m \"...\""
+            echo "The signature of tag '$tag' is not valid for a GPG key of ${OWNER}."
             exit 1
           fi
 
@@ -71,7 +75,7 @@ jobs:
 
   images:
     name: Publish the image (${{ matrix.adapter }})
-    # After the check of the tag and its signature.
+    # After the check of the tag.
     needs: release
     runs-on: ubuntu-latest
     timeout-minutes: 20
