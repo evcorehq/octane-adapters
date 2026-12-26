@@ -8,6 +8,13 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Features
+
+- Package `lab` and the program `cmd/lab`: an OCSP responder with two contract
+  certificates, and a log server, for the Octane stories that need them. It
+  works next to any CSMS and has an image from the next release on. It was the
+  program `peers` of `ocpp-conformance` (ADR 0001).
+
 ## [v0.2.0] - 2026-12-26
 
 ### Features

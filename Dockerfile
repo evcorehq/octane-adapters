@@ -1,5 +1,6 @@
-# The image of one adapter: cmd/citrineos-adapter (the default), or another
-# folder under cmd/, chosen with the build argument ADAPTER.
+# The image of one program: cmd/citrineos-adapter (the default), or another
+# folder under cmd/, chosen with the build argument ADAPTER. All of them are
+# adapters but cmd/lab.
 #
 # The build stage compiles a static binary; the final image holds only that
 # binary and the CA certificates. The compiler runs on the platform of the build
@@ -21,5 +22,5 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/adapter /adapter
 USER nonroot:nonroot
-EXPOSE 8100
+EXPOSE 8100 8110 8111
 ENTRYPOINT ["/adapter"]
