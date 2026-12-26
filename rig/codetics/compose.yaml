@@ -74,6 +74,7 @@ services:
     environment:
       CODETICS_API_URL: http://codetics:8080
       CODETICS_API_TOKEN: rig-only-api
+      CODETICS_COST_MODE: "${CODETICS_COST_MODE:-}"
     ports:
       - "8100:8100"
     depends_on:

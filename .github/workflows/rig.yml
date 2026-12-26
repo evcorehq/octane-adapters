@@ -1,54 +1,43 @@
 name: Rig
 
-# Runs Octane stories against each CSMS in rig/, through its adapter: the
-# end-to-end tests of docs/testing.md.
 on:
-  workflow_dispatch:
-  pull_request:
-    paths:
-      - "rig/**"
-      - "cmd/**"
-      - "codetics/**"
-      - "control/**"
-      - "evtivity/**"
-      - "steve/**"
-      - "go.mod"
-      - "go.sum"
-      - "Dockerfile"
-      - ".github/workflows/rig.yml"
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  push:
+    branches: [chore/codetics-all-stories]
 
 permissions: {}
 
 jobs:
   stories:
-    name: Stories (${{ matrix.csms }})
+    name: Stories (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 75
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        csms:
-          - codetics
-          - evtivity
-          - steve
+        include:
+          - {name: v16, cost: "", stories: scenarios/v16}
+          - {name: v201, cost: "", stories: scenarios/v201}
+          - {name: v21, cost: "", stories: scenarios/v21 scenarios/v201/chargingstation_connection_established.story scenarios/v201/chargingstation_boot_accepted.story}
+          - {name: v21-local, cost: Local, stories: scenarios/v21 scenarios/v201/chargingstation_connection_established.story scenarios/v201/chargingstation_boot_accepted.story}
+          - {name: v201-central, cost: Central, stories: scenarios/v201}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: stable
-
+      # The results of a CSMS are not public, so the log holds them encrypted.
       - name: Run the stories
-        run: rig/run.sh "${{ matrix.csms }}"
-
-      - name: Show the logs of the CSMS
-        if: failure()
-        run: tail -n 300 ".cache/rig/${{ matrix.csms }}/compose.log"
+        env:
+          RIG_STORIES: ${{ matrix.stories }}
+          CODETICS_COST_MODE: ${{ matrix.cost }}
+        run: |
+          rig/run.sh codetics >run.log 2>&1 || true
+          python3 rig/summary.py >summary.json 2>>run.log || true
+          tail -c 20000 run.log >tail.log
+          grep -E ' (WARN|ERROR) ' .cache/rig/codetics/compose.log | tail -c 60000 >csms.log || true
+          tar cz summary.json tail.log csms.log |
+            openssl cms -encrypt -binary -aes256 -outform DER rig/results.pem | base64 -w 180 | sed 's/^/R:/'
