@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/evcorehq/octane-adapters/control"
@@ -41,7 +42,10 @@ type Target struct {
 	// Unsupported answers for each operation without a method below.
 	control.Unsupported
 
-	cfg Config
+	// changed holds each station that got a command for its settings since its
+	// registration. The key is the id of the station.
+	changed sync.Map
+	cfg     Config
 }
 
 var _ control.Target = (*Target)(nil)
@@ -56,10 +60,15 @@ type station struct {
 	CostMode        string   `json:"cost_mode,omitempty"`
 	AllowedVersions []string `json:"allowed_versions"`
 	SecurityProfile int      `json:"security_profile"`
-	// Password is text, and PasswordHex the same in hexadecimal digits. The
-	// CSMS takes one of them.
-	Password    *string `json:"password,omitempty"`
-	PasswordHex *string `json:"password_hex,omitempty"`
+}
+
+// password is the password of a station: text, or bytes as hexadecimal digits.
+// Without both, the CSMS clears the password.
+//
+//nolint:tagliatelle // the names of the API
+type password struct {
+	Text *string `json:"password,omitempty"`
+	Hex  *string `json:"password_hex,omitempty"`
 }
 
 // New returns a [Target] for cfg.
@@ -72,13 +81,18 @@ func New(cfg Config) (*Target, error) {
 
 	cfg.APIURL = strings.TrimSuffix(cfg.APIURL, "/")
 
-	return &Target{Unsupported: control.Unsupported{}, cfg: cfg}, nil
+	return &Target{
+		Unsupported: control.Unsupported{}, changed: sync.Map{}, cfg: cfg,
+	}, nil
 }
 
-// RegisterStation creates the station. It deletes a station with the same id
-// first, with all that the CSMS knows about it. No other call of the API clears
-// a password that the CSMS sent to the station, and the CSMS then refuses a
-// station that connects without one.
+// RegisterStation creates the station, or updates it when it exists. The CSMS
+// then accepts its BootNotification.
+//
+// A station that got a command for its settings is deleted first. The CSMS
+// remembers those settings, but the station that registers has its first ones
+// again. No other call makes the CSMS forget them, and it refuses a station
+// that connects without the password of an earlier SetNetworkProfile.
 func (t *Target) RegisterStation(
 	ctx context.Context,
 	stationID string,
@@ -90,22 +104,49 @@ func (t *Target) RegisterStation(
 			control.ErrNotSupported)
 	}
 
+	body := station{
+		Identity: stationID, Name: stationID, BootPolicy: "Accepted",
+		CostMode: t.cfg.CostMode, AllowedVersions: []string{wanted.OCPPVersion},
+		SecurityProfile: wanted.SecurityProfile,
+	}
+
+	err := t.forgetSettings(ctx, stationID)
+	if err != nil {
+		return err
+	}
+
+	err = t.send(ctx, http.MethodPatch, stationPath(stationID), body, nil)
+	if errors.Is(err, control.ErrUnknownStation) {
+		err = t.send(ctx, http.MethodPost, "/stations", body, nil)
+	}
+
+	if err != nil {
+		return err
+	}
+
+	secret := password{Text: wanted.BasicAuthPassword, Hex: nil}
+	if wanted.OCPPVersion == control.Version16 {
+		secret = password{Text: nil, Hex: wanted.BasicAuthPassword}
+	}
+
+	return t.send(ctx, http.MethodPut,
+		stationPath(stationID)+"/password", secret, nil)
+}
+
+// forgetSettings deletes the station when a command changed its settings.
+func (t *Target) forgetSettings(ctx context.Context, stationID string) error {
+	if _, changed := t.changed.Load(stationID); !changed {
+		return nil
+	}
+
 	err := t.send(ctx, http.MethodDelete, stationPath(stationID), nil, nil)
 	if err != nil && !errors.Is(err, control.ErrUnknownStation) {
 		return err
 	}
 
-	body := station{
-		Identity: stationID, Name: stationID, BootPolicy: "Accepted",
-		CostMode: t.cfg.CostMode, AllowedVersions: []string{wanted.OCPPVersion},
-		SecurityProfile: wanted.SecurityProfile,
-		Password:        wanted.BasicAuthPassword, PasswordHex: nil,
-	}
-	if wanted.OCPPVersion == control.Version16 {
-		body.Password, body.PasswordHex = nil, wanted.BasicAuthPassword
-	}
+	t.changed.Delete(stationID)
 
-	return t.send(ctx, http.MethodPost, "/stations", body, nil)
+	return nil
 }
 
 // SetBootNotification sets the status that the CSMS answers with.
@@ -131,6 +172,12 @@ func (t *Target) SendCommand(
 	payload json.RawMessage,
 ) error {
 	path := stationPath(stationID) + "/ocpp/" + action
+
+	switch action {
+	case "ChangeConfiguration", "SetNetworkProfile", "SetVariables":
+		t.changed.Store(stationID, true)
+	default:
+	}
 
 	err := control.InBackground(ctx, commandWait,
 		func(ctx context.Context) error {

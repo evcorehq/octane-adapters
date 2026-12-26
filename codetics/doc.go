@@ -3,9 +3,12 @@
 //
 // [Target] implements [github.com/evcorehq/octane-adapters/control.Target]:
 //
-//   - Register a station: POST /api/v1/stations, with its OCPP version, its
-//     security profile and its password. DELETE /api/v1/stations/{id} comes
-//     first, so the CSMS forgets what it knows about a station with that id.
+//   - Register a station: PATCH /api/v1/stations/{id}, or POST
+//     /api/v1/stations when it is absent, with its OCPP version and its
+//     security profile. PUT /api/v1/stations/{id}/password sets the password,
+//     and clears it when the request has none. A station whose settings a command
+//     changed gets DELETE /api/v1/stations/{id} first, because the CSMS keeps
+//     those settings.
 //   - Set the BootNotification answer: the member boot_policy of PATCH
 //     /api/v1/stations/{id}.
 //   - Provision an id token: PUT /api/v1/id-tokens. In the account of a driver,

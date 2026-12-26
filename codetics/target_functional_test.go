@@ -31,20 +31,21 @@ const (
 	noProfile      = 0
 	profile2       = 2
 	oneResult      = 1
+	first          = 0
 	oneMinute      = 60
 	waitForCommand = 10 * time.Second
 
 	stationURL      = "/api/v1/stations/CP%2001"
 	patchStation    = "PATCH " + stationURL + " "
-	deleteStation   = "DELETE " + stationURL + " "
-	postStation     = "POST /api/v1/stations "
 	postReset       = "POST " + stationURL + "/ocpp/Reset"
 	sentReset       = postReset + " " + softReset
+	deleteStation   = "DELETE " + stationURL + " "
+	setPassword     = "PUT " + stationURL + "/password "
 	listRunning     = "GET " + stationURL + "/transactions?active=true&limit=1 "
 	storeToken      = "PUT /api/v1/id-tokens " //nolint:gosec // a path
 	acceptedStation = `{"ocpp_identity":"CP 01","name":"CP 01",` +
 		`"boot_policy":"Accepted","allowed_versions":["1.6"],` +
-		`"security_profile":0`
+		`"security_profile":0}`
 )
 
 // fakeCSMS keeps each request as "METHOD address body".
@@ -193,7 +194,10 @@ func TestStationRequests(t *testing.T) {
 				return target.RegisterStation(t.Context(), stationID,
 					station(control.Version16, noProfile, nil))
 			},
-			[]string{deleteStation, postStation + acceptedStation + `}`},
+			[]string{
+				patchStation + acceptedStation,
+				setPassword + noMembers,
+			},
 		},
 		"password of OCPP 1.6": {
 			func(target *codetics.Target) error {
@@ -201,8 +205,8 @@ func TestStationRequests(t *testing.T) {
 					station(control.Version16, noProfile, &hexPassword))
 			},
 			[]string{
-				deleteStation,
-				postStation + acceptedStation + `,"password_hex":"00ff"}`,
+				patchStation + acceptedStation,
+				setPassword + `{"password_hex":"00ff"}`,
 			},
 		},
 		"password of OCPP 2.1": {
@@ -211,11 +215,10 @@ func TestStationRequests(t *testing.T) {
 					station(control.Version21, profile2, &textPassword))
 			},
 			[]string{
-				deleteStation,
-				postStation + `{"ocpp_identity":"CP 01",` +
+				patchStation + `{"ocpp_identity":"CP 01",` +
 					`"name":"CP 01","boot_policy":"Accepted",` +
-					`"allowed_versions":["2.1"],"security_profile":2,` +
-					`"password":"secret"}`,
+					`"allowed_versions":["2.1"],"security_profile":2}`,
+				setPassword + `{"password":"secret"}`,
 			},
 		},
 		"boot answer": {
@@ -266,34 +269,76 @@ func TestTokenRequests(t *testing.T) {
 	})
 }
 
-// A station that the CSMS does not know has nothing to delete.
+// The first registration of a station creates it.
 func TestRegisterNewStation(t *testing.T) {
 	t.Parallel()
 
+	csms := &fakeCSMS{ //nolint:exhaustruct_v5 // no request yet
+		answers: map[string]int{"PATCH " + stationURL: http.StatusNotFound},
+	}
+	target := newTarget(t, csms, func(cfg *codetics.Config) {
+		cfg.APIToken = ""
+		cfg.CostMode = "Central"
+	})
+
+	err := target.RegisterStation(t.Context(), stationID,
+		station(control.Version201, noProfile, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const body = `{"ocpp_identity":"CP 01","name":"CP 01",` +
+		`"boot_policy":"Accepted","cost_mode":"Central",` +
+		`"allowed_versions":["2.0.1"],"security_profile":0}`
+
+	want := []string{
+		patchStation + body,
+		"POST /api/v1/stations " + body,
+		setPassword + noMembers,
+	}
+	if !slices.Equal(csms.requests, want) || csms.auth != "" {
+		t.Errorf("requests %q, want %q; Authorization %q",
+			csms.requests, want, csms.auth)
+	}
+}
+
+// The CSMS keeps the settings that a command changed, so the next registration
+// deletes the station, once.
+func TestRegisterAfterNewSettings(t *testing.T) {
+	t.Parallel()
+
 	for status, want := range map[int]error{
+		http.StatusNoContent:           nil,
 		http.StatusNotFound:            nil,
 		http.StatusInternalServerError: control.ErrCSMSRefused,
 	} {
 		csms := &fakeCSMS{ //nolint:exhaustruct_v5 // no request yet
 			answers: map[string]int{"DELETE " + stationURL: status},
 		}
-		target := newTarget(t, csms, func(cfg *codetics.Config) {
-			cfg.APIToken = ""
-			cfg.CostMode = "Central"
-		})
+		target := newTarget(t, csms, nil)
 
-		err := target.RegisterStation(t.Context(), stationID,
-			station(control.Version201, noProfile, nil))
-		if !errors.Is(err, want) || csms.auth != "" {
-			t.Errorf("status %d: error = %v, want %v; Authorization %q",
-				status, err, want, csms.auth)
+		err := target.SendCommand(t.Context(), stationID,
+			"SetNetworkProfile", json.RawMessage(noMembers))
+		if err != nil {
+			t.Fatal(err)
 		}
 
-		created := postStation + `{"ocpp_identity":"CP 01","name":"CP 01",` +
-			`"boot_policy":"Accepted","cost_mode":"Central",` +
-			`"allowed_versions":["2.0.1"],"security_profile":0}`
-		if slices.Contains(csms.requests, created) != (want == nil) {
-			t.Errorf("status %d: requests %q", status, csms.requests)
+		csms.requests = nil
+
+		err = target.RegisterStation(t.Context(), stationID,
+			station(control.Version16, noProfile, nil))
+		if !errors.Is(err, want) || csms.requests[first] != deleteStation {
+			t.Errorf("status %d: error = %v, want %v; requests %q",
+				status, err, want, csms.requests)
+		}
+
+		csms.requests = nil
+
+		_ = target.RegisterStation(t.Context(), stationID,
+			station(control.Version16, noProfile, nil))
+		if (csms.requests[first] == deleteStation) != (want != nil) {
+			t.Errorf("status %d: requests %q the second time",
+				status, csms.requests)
 		}
 	}
 }
