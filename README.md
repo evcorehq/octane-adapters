@@ -9,7 +9,7 @@
 and the SDK to write one.
 
 > **Status:** unfinished, before the first release. It has adapters for
-> CitrineOS and, for OCPP 1.6, EVtivity and SteVe. More come next.
+> CitrineOS, EVtivity and SteVe. The images come next.
 > The API can change in any commit, so other repositories pin this module by
 > commit until v1.0.0.
 > [CHANGELOG.md](CHANGELOG.md) lists each change.
@@ -103,7 +103,7 @@ It starts from a copy of [template/](template/doc.go).
 | CSMS | Version | OCPP | Where | Maintainer |
 | --- | --- | --- | --- | --- |
 | [CitrineOS](https://github.com/citrineos) | v2.1.0 | 1.6, 2.0.1, 2.1 | [citrineos/](citrineos/doc.go) | Alexis Sánchez |
-| [EVtivity](https://github.com/EVtivity/evtivity-csms) | 0.1.56 | 1.6 | [evtivity/](evtivity/doc.go) | Alexis Sánchez |
+| [EVtivity](https://github.com/EVtivity/evtivity-csms) | 0.1.56 | 1.6, 2.0.1, 2.1 | [evtivity/](evtivity/doc.go) | Alexis Sánchez |
 | [SteVe](https://github.com/steve-community/steve) | 3.15.0 | 1.6 | [steve/](steve/doc.go) | Alexis Sánchez |
 
 An adapter can also stay in the repository of its author. Open a pull request

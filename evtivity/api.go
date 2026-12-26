@@ -29,6 +29,8 @@ const (
 	codeNotPending      = "NOT_PENDING"
 	codeNotBlocked      = "NOT_BLOCKED"
 	codeWrongVersion    = "OCPP_VERSION_MISMATCH"
+	//nolint:gosec // an error code
+	codeCredentials = "STATION_CREDENTIALS_ROUTE_REQUIRED"
 )
 
 // apiError is an answer of EVtivity that is no success.
@@ -48,7 +50,7 @@ func (e *apiError) Unwrap() error {
 	switch e.code {
 	case codeStationNotFound:
 		return control.ErrUnknownStation
-	case codeWrongVersion:
+	case codeWrongVersion, codeCredentials:
 		return control.ErrNotSupported
 	default:
 		return control.ErrCSMSRefused
