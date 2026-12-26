@@ -25,6 +25,8 @@ with the section names of Conventional Changelog. The project follows
 - The rigs use the Octane whose stations report the transaction limits that they
   support (OCPP 2.1, E16.FR.12), and whose story sends `EnterService` as a
   default control (R04.FR.14).
+- `scripts/annotate-go-diagnostics.sh` also works with bash 3.2, the version of
+  macOS.
 
 ## [v0.1.0] - 2026-12-26
 
