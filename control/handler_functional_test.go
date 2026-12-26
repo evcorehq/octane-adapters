@@ -28,6 +28,7 @@ const (
 	pathToken          = "/v1/id-tokens/" + idTag
 	pathCommands       = pathStation + "/commands/"
 	bodyStation        = `{"ocppVersion":"1.6"}`
+	bodyEmpty          = `{}`
 	bodyAccepted       = `{"status":"Accepted"}`
 	codeInvalid        = "invalid_request"
 	codeNoSupport      = "not_supported"
@@ -209,7 +210,7 @@ func checkVersion(t *testing.T, version, action string) {
 			got.code, target.calls, version)
 	}
 
-	got = serve(t, handler, http.MethodPost, pathCommands+action, `{}`)
+	got = serve(t, handler, http.MethodPost, pathCommands+action, bodyEmpty)
 	if got.code != http.StatusAccepted ||
 		target.calls[secondCall].action != action {
 		t.Errorf("status = %d, calls = %+v; want 202 and %s",
@@ -443,6 +444,10 @@ func invalidCases() []invalidCase {
 			codeNoSupport,
 		},
 		{
+			"no version", http.MethodPut, pathStation, bodyEmpty,
+			http.StatusBadRequest, codeInvalid,
+		},
+		{
 			"station body", http.MethodPut, pathStation, `{`,
 			http.StatusBadRequest, codeInvalid,
 		},
@@ -501,7 +506,7 @@ func invalidCommandCases() []invalidCase {
 	return []invalidCase{
 		{
 			"unknown action", http.MethodPost, pathCommands + "Authorize",
-			`{}`, http.StatusBadRequest, codeInvalid,
+			bodyEmpty, http.StatusBadRequest, codeInvalid,
 		},
 		{
 			"payload array", http.MethodPost, pathCommands + actionResetTo,
