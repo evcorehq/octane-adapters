@@ -25,6 +25,8 @@ with the section names of Conventional Changelog. The project follows
 - The guide says that `ErrCSMSRefused` counts as a fault of the CSMS, not of the
   test setup (Octane ADR 0034), and links the guide of the Octane website.
 - The release steps include the README and the Octane website.
+- The guide of the lab says that Octane needs it for OCPP 2.0.1 too: its ISO 15118
+  stories test both versions.
 
 ## [v0.2.0] - 2026-12-26
 
