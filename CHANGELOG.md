@@ -20,6 +20,12 @@ with the section names of Conventional Changelog. The project follows
 - `GET /ocsp/requests` of the lab lists the certificates that a CSMS asked the
   OCSP responder about. The value `ocsp-requests-location` names it.
 
+### Bug Fixes
+
+- The CitrineOS adapter accepts an id token with a group that no operator step
+  provisioned, as in the parentIdTag of OCPP 1.6. It adds the group with the
+  status `Invalid`. It answered `csms_refused` before, so Octane blamed the CSMS.
+
 ### Documentation
 
 - The guide says that `ErrCSMSRefused` counts as a fault of the CSMS, not of the

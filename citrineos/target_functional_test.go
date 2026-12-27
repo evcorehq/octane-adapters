@@ -448,15 +448,32 @@ func TestProvisionTypedIDToken(t *testing.T) {
 	}
 }
 
-func TestProvisionIDTokenUnknownParent(t *testing.T) {
+// In OCPP 1.6 a parentIdTag is only a name, so no operator step provisions it.
+func TestProvisionIDTokenNewParent(t *testing.T) {
 	t.Parallel()
 
-	target := newTarget(t, newFake())
+	fake := newFake()
 
-	err := target.ProvisionIDToken(t.Context(), childTag,
+	err := newTarget(t, fake).ProvisionIDToken(t.Context(), childTag,
 		tokenInfo(statusAccepted, parentTag))
-	if !errors.Is(err, control.ErrCSMSRefused) {
-		t.Fatalf(refusedFmt, "unknown parent", err)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var inserts []map[string]any
+
+	for _, request := range fake.exchanges {
+		if strings.Contains(request.query(), "insert_Authorizations_one") {
+			inserts = append(inserts, request.object())
+		}
+	}
+
+	if len(inserts) != wantAuths ||
+		inserts[0][varIDToken] != parentTag ||
+		inserts[0][fieldStatus] != "Invalid" ||
+		inserts[1][varIDToken] != childTag ||
+		inserts[1]["groupAuthorizationId"] != float64(firstRowID) {
+		t.Fatalf("inserts = %v, want an Invalid PARENT, then CHILD", inserts)
 	}
 }
 

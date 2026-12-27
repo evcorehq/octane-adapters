@@ -32,6 +32,8 @@ const (
 	adminRole = "admin"
 	// minTenantID is the lowest CitrineOS tenant id.
 	minTenantID = 1
+	// invalidStatus is the status of a group that no operator provisioned.
+	invalidStatus = "Invalid"
 	// noID is the id of a row that does not exist.
 	noID = 0
 	// noStatus is the HTTP status of a request that got no answer.
@@ -252,8 +254,9 @@ func (t *Target) SetBootNotification(
 
 // ProvisionIDToken stores the id token as a CitrineOS authorization:
 // status, type, cacheExpiryDateTime from the expiry date, and
-// groupAuthorizationId from the group. The token of the group must be
-// provisioned first.
+// groupAuthorizationId from the group. CitrineOS keeps a group as a token too.
+// A group that no operator provisioned gets the status Invalid, so its id opens
+// no transaction.
 func (t *Target) ProvisionIDToken(
 	ctx context.Context,
 	idToken string,
@@ -274,6 +277,16 @@ func (t *Target) ProvisionIDToken(
 			map[string]any{varID: rowID, varObject: set}, nil)
 	}
 
+	return t.insertAuthorization(ctx, idToken, set)
+}
+
+// insertAuthorization adds the authorization of idToken, with the columns of
+// set.
+func (t *Target) insertAuthorization(
+	ctx context.Context,
+	idToken string,
+	set map[string]any,
+) error {
 	set["idToken"] = idToken
 	set["isPrepaid"] = false
 	set[fieldTenantID] = t.cfg.TenantID
@@ -281,6 +294,29 @@ func (t *Target) ProvisionIDToken(
 
 	return t.graphQL(ctx, insertAuthorization,
 		map[string]any{varObject: set}, nil)
+}
+
+// groupRowID returns the CitrineOS id of the authorization of a group, and adds
+// it when there is none.
+func (t *Target) groupRowID(
+	ctx context.Context,
+	groupID string,
+) (int, error) {
+	rowID, err := t.authorizationRowID(ctx, groupID)
+	if err != nil || rowID != noID {
+		return rowID, err
+	}
+
+	err = t.insertAuthorization(ctx, groupID, map[string]any{
+		"status":       invalidStatus,
+		"idTokenType":  idTokenType,
+		fieldUpdatedAt: t.timestamp(),
+	})
+	if err != nil {
+		return noID, err
+	}
+
+	return t.authorizationRowID(ctx, groupID)
 }
 
 // SendCommand asks CitrineOS to send the action to the station through
@@ -365,14 +401,9 @@ func (t *Target) authorizationColumns(
 		return set, nil
 	}
 
-	groupID, err := t.authorizationRowID(ctx, token.GroupID)
+	groupID, err := t.groupRowID(ctx, token.GroupID)
 	if err != nil {
 		return nil, err
-	}
-
-	if groupID == noID {
-		return nil, fmt.Errorf("%w: the group %q is not provisioned",
-			control.ErrCSMSRefused, token.GroupID)
 	}
 
 	set["groupAuthorizationId"] = groupID
