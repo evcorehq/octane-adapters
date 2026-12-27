@@ -94,7 +94,7 @@ Each program lists its settings, such as
 [citrineos-adapter](cmd/citrineos-adapter/main.go). When you
 set `CONTROL_TOKEN`, give Octane the same value in `OCTANE_CONTROL_TOKEN`.
 
-Some stories of OCPP 2.1 need more than a CSMS: a provider of contract
+Some stories of OCPP 2.0.1 and 2.1 need more than a CSMS: a provider of contract
 certificates, its OCSP responder, or a server that takes a log. The program
 `lab` plays these parties for any CSMS, and gives Octane their values. See
 [docs/lab.md](docs/lab.md).
