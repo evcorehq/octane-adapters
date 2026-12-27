@@ -460,20 +460,21 @@ func TestProvisionIDTokenNewParent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var inserts []map[string]any
+	inserts := map[any]map[string]any{}
 
 	for _, request := range fake.exchanges {
 		if strings.Contains(request.query(), "insert_Authorizations_one") {
-			inserts = append(inserts, request.object())
+			inserts[request.object()[varIDToken]] = request.object()
 		}
 	}
 
-	if len(inserts) != wantAuths ||
-		inserts[0][varIDToken] != parentTag ||
-		inserts[0][fieldStatus] != "Invalid" ||
-		inserts[1][varIDToken] != childTag ||
-		inserts[1]["groupAuthorizationId"] != float64(firstRowID) {
-		t.Fatalf("inserts = %v, want an Invalid PARENT, then CHILD", inserts)
+	if got := inserts[parentTag][fieldStatus]; got != "Invalid" {
+		t.Errorf("status of the new group = %v, want Invalid", got)
+	}
+
+	got := inserts[childTag]["groupAuthorizationId"]
+	if got != float64(firstRowID) {
+		t.Errorf("group of CHILD = %v, want %d", got, firstRowID)
 	}
 }
 

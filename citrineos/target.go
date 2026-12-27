@@ -43,6 +43,7 @@ const (
 // Column and variable names of the GraphQL requests.
 const (
 	fieldTenantID  = "tenantId"
+	fieldStatus    = "status"
 	fieldConnName  = "ocppConnectionName"
 	fieldCreatedAt = "createdAt"
 	fieldUpdatedAt = "updatedAt"
@@ -227,7 +228,7 @@ func (t *Target) SetBootNotification(
 	stationID string,
 	answer control.BootNotification,
 ) error {
-	body := map[string]any{"status": answer.Status.String()}
+	body := map[string]any{fieldStatus: answer.Status.String()}
 	if answer.Interval != nil {
 		body["heartbeatInterval"] = *answer.Interval
 		body["bootRetryInterval"] = *answer.Interval
@@ -278,45 +279,6 @@ func (t *Target) ProvisionIDToken(
 	}
 
 	return t.insertAuthorization(ctx, idToken, set)
-}
-
-// insertAuthorization adds the authorization of idToken, with the columns of
-// set.
-func (t *Target) insertAuthorization(
-	ctx context.Context,
-	idToken string,
-	set map[string]any,
-) error {
-	set["idToken"] = idToken
-	set["isPrepaid"] = false
-	set[fieldTenantID] = t.cfg.TenantID
-	set[fieldCreatedAt] = set[fieldUpdatedAt]
-
-	return t.graphQL(ctx, insertAuthorization,
-		map[string]any{varObject: set}, nil)
-}
-
-// groupRowID returns the CitrineOS id of the authorization of a group, and adds
-// it when there is none.
-func (t *Target) groupRowID(
-	ctx context.Context,
-	groupID string,
-) (int, error) {
-	rowID, err := t.authorizationRowID(ctx, groupID)
-	if err != nil || rowID != noID {
-		return rowID, err
-	}
-
-	err = t.insertAuthorization(ctx, groupID, map[string]any{
-		"status":       invalidStatus,
-		"idTokenType":  idTokenType,
-		fieldUpdatedAt: t.timestamp(),
-	})
-	if err != nil {
-		return noID, err
-	}
-
-	return t.authorizationRowID(ctx, groupID)
 }
 
 // SendCommand asks CitrineOS to send the action to the station through
@@ -386,7 +348,7 @@ func (t *Target) authorizationColumns(
 	}
 
 	set := map[string]any{
-		"status":               token.Status,
+		fieldStatus:            token.Status,
 		"cacheExpiryDateTime":  nil,
 		"groupAuthorizationId": nil,
 		"idTokenType":          cmp.Or(token.Type, idTokenType),
@@ -409,6 +371,45 @@ func (t *Target) authorizationColumns(
 	set["groupAuthorizationId"] = groupID
 
 	return set, nil
+}
+
+// insertAuthorization adds the authorization of idToken, with the columns of
+// set.
+func (t *Target) insertAuthorization(
+	ctx context.Context,
+	idToken string,
+	set map[string]any,
+) error {
+	set["idToken"] = idToken
+	set["isPrepaid"] = false
+	set[fieldTenantID] = t.cfg.TenantID
+	set[fieldCreatedAt] = set[fieldUpdatedAt]
+
+	return t.graphQL(ctx, insertAuthorization,
+		map[string]any{varObject: set}, nil)
+}
+
+// groupRowID returns the CitrineOS id of the authorization of a group, and adds
+// it when there is none.
+func (t *Target) groupRowID(
+	ctx context.Context,
+	groupID string,
+) (int, error) {
+	rowID, err := t.authorizationRowID(ctx, groupID)
+	if err != nil || rowID != noID {
+		return rowID, err
+	}
+
+	err = t.insertAuthorization(ctx, groupID, map[string]any{
+		fieldStatus:    invalidStatus,
+		"idTokenType":  idTokenType,
+		fieldUpdatedAt: t.timestamp(),
+	})
+	if err != nil {
+		return noID, err
+	}
+
+	return t.authorizationRowID(ctx, groupID)
 }
 
 // ensureStation inserts the station unless CitrineOS knows it. It sets the
