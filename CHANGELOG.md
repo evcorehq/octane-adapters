@@ -8,12 +8,14 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+## [v0.3.0] - 2026-12-28
+
 ### Features
 
 - Package `lab` and the program `cmd/lab`: an OCSP responder with two contract
   certificates, and a log server, for the Octane stories that need them. It
-  works next to any CSMS and has an image from the next release on. It was the
-  program `peers` of `ocpp-conformance` (ADR 0001).
+  works next to any CSMS and has an image, `lab`. It was the program `peers` of
+  `ocpp-conformance` (ADR 0001).
 - The lab has a contract certificate provider with the HTTP API of the Hubject
   Plug&Charge ecosystem: a CSMS gets V2G certificates for stations and the
   responses for an EV (OCPP 2.x, use cases A02, M01 and M02).
