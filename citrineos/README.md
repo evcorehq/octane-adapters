@@ -1,0 +1,142 @@
+# citrineos
+
+```go
+import "github.com/evcorehq/octane-adapters/citrineos"
+```
+
+Package citrineos implements the Octane control contract for CitrineOS v2.1.0,
+through CitrineOS's public APIs only. CitrineOS code is never changed.
+
+[Target] implements [github.com/evcorehq/octane-adapters/control.Target]:
+
+- Register a station: GraphQL ChargingStations, read by ocppConnectionName,
+  insert when absent, with the protocol of its OCPP version. A basicAuthPassword
+  goes to REST POST /commands/setStationPassword with setOnCharger true, and a
+  serialNumber to chargePointSerialNumber. The organizationName of an OCPP 2.x
+  station goes to REST PUT /commands/provisionStationVariables.
+- Set the BootNotification answer: REST PUT
+  /commands/bootConfig?tenantId=&ocppConnectionName=.
+- Provision an id token: GraphQL Authorizations, read by idToken, then insert or
+  update.
+- Ask the CSMS to send a command: REST POST
+  /ocpp/\<version>/\<module>/\<action>?identifier=&tenantId=, with the OCPP
+  version that the station was registered with.
+
+The REST API needs a bearer token. CitrineOS v2.1.0 in its default auth mode,
+localDev, mints one at POST /dev/token; [Target] asks for a token with the admin
+role and caches it. The GraphQL API is the Hasura engine that ships with
+CitrineOS, the same data API the CitrineOS operator UI uses.
+
+CitrineOS v2.1.0 has no OCPP 1.6 REST endpoint for ReserveNow and
+CancelReservation. [Target.SendCommand] returns
+[github.com/evcorehq/octane-adapters/control.ErrNotSupported] for them, so the
+control contract answers 501 not_supported. The same holds for the operations of
+OCPP 2.1 without an API: limit a transaction, provide charging profiles, pay,
+scan a QR code, and the account of a driver. A transport error (connection
+refused, timeout) is
+[github.com/evcorehq/octane-adapters/control.ErrCSMSUnavailable].
+
+## Example
+
+Serve the control contract for CitrineOS. A program passes the Target to
+control.Run. This CSMS has no API to scan a QR code, so the contract answers 501
+there and sends no request to it.
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "net/http"
+    "net/http/httptest"
+    "strings"
+    "time"
+
+    "github.com/evcorehq/octane-adapters/citrineos"
+    "github.com/evcorehq/octane-adapters/control"
+)
+
+// timeout bounds each request to the API of the CSMS.
+const timeout = time.Minute
+
+// tenant is the default tenant of CitrineOS.
+const tenant = 1
+
+// Serve the control contract for CitrineOS. A program passes the Target to
+// control.Run. This CSMS has no API to scan a QR code, so the contract answers
+// 501 there and sends no request to it.
+func main() {
+    client := new(http.Client)
+    client.Timeout = timeout
+
+    target, err := citrineos.New(citrineos.Config{
+        HTTPClient:         client,
+        Now:                time.Now,
+        APIURL:             "http://citrine:8080",
+        GraphQLURL:         "http://graphql-engine:8080/v1/graphql",
+        GraphQLAdminSecret: "",
+        TenantID:           tenant,
+    })
+    if err != nil {
+        fmt.Println(err)
+
+        return
+    }
+
+    handler := control.NewHandler(target, "a secret token")
+
+    request := httptest.NewRequestWithContext(
+        context.Background(), http.MethodPost,
+        "/v1/stations/CS001/qr-code-scans",
+        strings.NewReader(`{"evseId":1}`),
+    )
+    request.Header.Set("Authorization", "Bearer a secret token")
+
+    answer := httptest.NewRecorder()
+    handler.ServeHTTP(answer, request)
+    fmt.Println(answer.Code, strings.Contains(
+        answer.Body.String(), "not_supported",
+    ))
+}
+```
+
+Output:
+
+```text
+501 true
+```
+
+## Config
+
+| Field | Type | What it holds |
+| --- | --- | --- |
+| `HTTPClient` | `*http.Client` | HTTPClient sends the requests. nil means [http.DefaultClient]. |
+| `Now` | `func() time.Time` | Now returns the current time, for the createdAt and updatedAt columns. nil means [time.Now]. |
+| `APIURL` | `string` | APIURL is the base URL of the CitrineOS REST API, for example <http://citrine:8080>. |
+| `GraphQLURL` | `string` | GraphQLURL is the URL of the CitrineOS GraphQL API, for example <http://graphql-engine:8080/v1/graphql>. |
+| `GraphQLAdminSecret` | `string` | GraphQLAdminSecret is sent as the x-hasura-admin-secret header when it is not empty. |
+| `TenantID` | `int` | TenantID is the CitrineOS tenant of the stations and tokens. CitrineOS's default tenant is 1. |
+
+## Reference
+
+| Name | What it is |
+| --- | --- |
+| [`Config`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/citrineos#Config) | Config is the configuration of a Target. |
+| [`Target`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/citrineos#Target) | Target implements control.Target for CitrineOS v2.1.0. |
+| [`New`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/citrineos#New) | New returns a Target for cfg. |
+| [`ErrConfig`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/citrineos#ErrConfig) | ErrConfig means a Config field is missing or wrong. |
+
+The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octane-adapters/citrineos).
+This package is part of [`octane-adapters`](../README.md).
+
+_This file comes from the Go source: change the package comment or the example,
+then run `pkgreadme`._
+
+[Target.SendCommand]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/citrineos#Target.SendCommand
+[Target]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/citrineos#Target
+[github.com/evcorehq/octane-adapters/control.ErrCSMSUnavailable]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#ErrCSMSUnavailable
+[github.com/evcorehq/octane-adapters/control.ErrNotSupported]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#ErrNotSupported
+[github.com/evcorehq/octane-adapters/control.Target]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Target
+[http.DefaultClient]: https://pkg.go.dev/net/http#DefaultClient
+[time.Now]: https://pkg.go.dev/time#Now

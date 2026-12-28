@@ -7,10 +7,20 @@
 // public API of one CSMS. It serves the control contract, the HTTP requests
 // that Octane sends to every adapter.
 //
-// The SDK is package control. The module is unfinished: more
-// adapters come next, one package for each CSMS. Package citrineos is the
-// first.
+// # The packages
 //
-// Package lab plays the other parties that some stories need, such as an OCSP
-// responder.
+//   - [github.com/evcorehq/octane-adapters/control] is the SDK. It serves the
+//     control contract for any CSMS.
+//   - [github.com/evcorehq/octane-adapters/template] is the start of an adapter
+//     for another CSMS. Copy it, and follow docs/write-an-adapter.md.
+//   - [github.com/evcorehq/octane-adapters/citrineos],
+//     [github.com/evcorehq/octane-adapters/codetics],
+//     [github.com/evcorehq/octane-adapters/evtivity] and
+//     [github.com/evcorehq/octane-adapters/steve] are the adapters. Each has a
+//     program in cmd, such as cmd/steve-adapter.
+//   - [github.com/evcorehq/octane-adapters/lab] plays the other parties that
+//     some stories need, such as an OCSP responder.
+//
+// The adapter of the EVCore engine is in
+// [github.com/evcorehq/ocpp-conformance].
 package octaneadapters
