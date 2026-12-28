@@ -24,7 +24,19 @@ certificate with OpenSSL.
 ```sh
 LAB_V2G_CA_CERT_FILE=v2g.pem LAB_V2G_CA_KEY_FILE=v2g.key \
 LAB_TLS_CERT_FILE=server.pem LAB_TLS_KEY_FILE=server.key \
-  go run github.com/evcorehq/octane-adapters/cmd/lab@main
+  go run github.com/evcorehq/octane-adapters/cmd/lab@latest
+```
+
+The image does the same. The user of the image must be able to read the files:
+
+```sh
+docker run --publish 127.0.0.1:8110:8110 --publish 127.0.0.1:8111:8111 \
+  --volume "$PWD:/certs:ro" \
+  --env LAB_V2G_CA_CERT_FILE=/certs/v2g.pem \
+  --env LAB_V2G_CA_KEY_FILE=/certs/v2g.key \
+  --env LAB_TLS_CERT_FILE=/certs/server.pem \
+  --env LAB_TLS_KEY_FILE=/certs/server.key \
+  ghcr.io/evcorehq/octane-adapters/lab:latest
 ```
 
 The addresses in the values must fit your network. The CSMS calls the OCSP

@@ -8,8 +8,9 @@
 `octane-adapters` holds the control adapters that let Octane test a CSMS,
 and the SDK to write one.
 
-> **Status:** v0.2.0. It has adapters for CitrineOS, Codetics OCPP, EVtivity and
-> SteVe. The Go API can change in any minor release until v1.0.0.
+> **Status:** v0.3.0. It has adapters for CitrineOS, Codetics OCPP, EVtivity and
+> SteVe, and the `lab` for the stories that need more than a CSMS. The Go API can
+> change in any minor release until v1.0.0.
 > [CHANGELOG.md](CHANGELOG.md) lists each change.
 
 ## Overview
@@ -77,7 +78,7 @@ CITRINEOS_GRAPHQL_URL=http://localhost:8090/v1/graphql \
 octane run --control-endpoint http://127.0.0.1:8100 ...
 ```
 
-Each release also has an image for each adapter, for linux/amd64 and
+Each release also has an image for each program, for linux/amd64 and
 linux/arm64:
 
 ```sh
@@ -87,8 +88,8 @@ docker run --publish 127.0.0.1:8100:8100 \
   ghcr.io/evcorehq/octane-adapters/steve-adapter:latest
 ```
 
-The images are `citrineos-adapter`, `evtivity-adapter` and `steve-adapter`, and
-`codetics-adapter` from v0.2.0 on.
+The images are `citrineos-adapter`, `evtivity-adapter` and `steve-adapter`,
+`codetics-adapter` from v0.2.0 on, and `lab` from v0.3.0 on.
 
 Each program lists its settings, such as
 [citrineos-adapter](cmd/citrineos-adapter/main.go). When you
