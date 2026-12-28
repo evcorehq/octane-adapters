@@ -8,6 +8,8 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+## [v0.4.0] - 2026-12-28
+
 ### ⚠ BREAKING CHANGES
 
 - The repository `octane-adapters` is now `octaneadapters`. The module path is
