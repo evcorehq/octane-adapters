@@ -8,6 +8,11 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Documentation
+
+- The README and the guide link the OpenAPI file of the control contract at its
+  fixed address, and the page of Octane that makes an adapter from it.
+
 ### Build System
 
 - CI and the Weekly workflow run the tests on the latest stable Go only. The

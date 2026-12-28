@@ -293,7 +293,7 @@ Read these before you write code:
 | The start of the code, to copy | [template/target.go](../template/target.go), [cmd/template-adapter/main.go](../cmd/template-adapter/main.go) |
 | Its tests, to change | [template/target_functional_test.go](../template/target_functional_test.go) |
 | Two finished adapters for a REST API: one route for each action, and one route for all of them | [evtivity/](../evtivity/doc.go), [codetics/](../codetics/doc.go) |
-| The requests of Octane, field by field | [openapi.yaml](https://raw.githubusercontent.com/evcorehq/octane/main/docs/control-contract/openapi.yaml) of the control contract |
+| The requests of Octane, field by field | [openapi.yaml](https://evcorehq.github.io/octane/control-contract/v1/openapi.yaml) of the control contract |
 | The rules of this repository, when you work in it | [AGENTS.md](../AGENTS.md) |
 
 Two OpenAPI files are in play. Octane's file describes the requests that the
@@ -528,8 +528,10 @@ Faults of the CSMS:  the story, the message on the wire, the section of the spec
 
 An adapter is an HTTP server with JSON bodies, so any language works. Octane
 describes the contract in an
-[OpenAPI file](https://github.com/evcorehq/octane/blob/main/docs/control-contract/openapi.yaml),
-from which many tools make the server code. The reasons are in
+[OpenAPI file](https://evcorehq.github.io/octane/control-contract/v1/openapi.yaml).
+[Start from the OpenAPI File](https://evcorehq.github.io/octane/docs/test-your-csms/openapi)
+shows how to make an adapter from it, with a library or with a generator. The
+reasons for the contract are in
 [ADR 0021](https://github.com/evcorehq/octane/blob/main/docs/adr/0021-control-contract.md)
 and
 [ADR 0031](https://github.com/evcorehq/octane/blob/main/docs/adr/0031-operator-steps-of-ocpp-2-1.md).

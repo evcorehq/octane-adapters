@@ -23,7 +23,10 @@ provisioning an id token or asking the CSMS to send a command.
 A control adapter does that step. It is a small HTTP server between Octane and
 the public API of one CSMS. Octane sends every adapter the same requests, the
 [control contract](https://github.com/evcorehq/octane/blob/main/docs/adr/0021-control-contract.md).
-So Octane needs no code for any CSMS, and no CSMS carries test-only code.
+So Octane needs no code for any CSMS, and no CSMS carries test-only code. The
+contract is an
+[OpenAPI file](https://evcorehq.github.io/octane/control-contract/v1/openapi.yaml),
+the same for every adapter.
 
 | It does | It never does |
 | --- | --- |
