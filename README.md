@@ -8,7 +8,7 @@
 `octaneadapters` holds the control adapters that let Octane test a CSMS,
 and the SDK to write one.
 
-> **Status:** v0.3.0. It has adapters for CitrineOS, Codetics OCPP, EVtivity and
+> **Status:** v0.4.0. It has adapters for CitrineOS, Codetics OCPP, EVtivity and
 > SteVe, and the `lab` for the stories that need more than a CSMS. The Go API can
 > change in any minor release until v1.0.0.
 > [CHANGELOG.md](CHANGELOG.md) lists each change.
