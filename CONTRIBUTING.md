@@ -121,9 +121,11 @@ tag is signed and annotated.
    install commands, adapters and limits.
 2. Run `make release-check` on `main` and check the suggested version.
 3. Run `scripts/release.sh vX.Y.Z` on an up-to-date `main`. The script checks
-   the tree, finds the `CHANGELOG.md` section of the version, runs
-   `make check test`, creates the signed tag, pushes it and publishes the
-   GitHub release with that section as notes.
+   the tree, finds the `CHANGELOG.md` section of the version, and checks that
+   Full tests passed for the same files. It then runs `make check test`, creates
+   the signed tag, pushes it and publishes the GitHub release with that section
+   as notes. If another change went into `main` after the release branch, run
+   Full tests on `main` first: `gh workflow run full-tests.yml --ref main`.
 4. Update the Octane website, in `website/` of the
    [octane repository](https://github.com/evcorehq/octane): the page
    of the ready adapters, the guide "Build an adapter", and the version of this
