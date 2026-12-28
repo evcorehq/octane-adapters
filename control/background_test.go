@@ -9,7 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/evcorehq/octane-adapters/control"
+	"github.com/evcorehq/octaneadapters/control"
 )
 
 const (

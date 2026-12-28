@@ -1,7 +1,7 @@
 # template-adapter
 
 ```sh
-go install github.com/evcorehq/octane-adapters/cmd/template-adapter@latest
+go install github.com/evcorehq/octaneadapters/cmd/template-adapter@latest
 ```
 
 Command template-adapter is the start of a control adapter program. Copy it
@@ -17,7 +17,7 @@ It reads its settings from the environment:
 
 It logs one line per request with log/slog, and stops on SIGINT or SIGTERM.
 
-This package is part of [`octane-adapters`](../../README.md).
+This package is part of [`octaneadapters`](../../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
 then run `make readmes`._

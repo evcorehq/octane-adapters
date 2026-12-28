@@ -14,7 +14,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/evcorehq/octane-adapters/control"
+	"github.com/evcorehq/octaneadapters/control"
 )
 
 // ErrConfig means that a [Config] is not valid.

@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/evcorehq/octane-adapters/control"
+	"github.com/evcorehq/octaneadapters/control"
 )
 
 // FuzzHandler sends any body to each request that decodes one. The handler

@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strconv"
 
-	"github.com/evcorehq/octane-adapters/control"
+	"github.com/evcorehq/octaneadapters/control"
 )
 
 const tagsPath = "/api/v1/ocppTags"

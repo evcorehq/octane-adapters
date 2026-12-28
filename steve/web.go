@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/evcorehq/octane-adapters/control"
+	"github.com/evcorehq/octaneadapters/control"
 )
 
 // signInPath is the page that SteVe redirects to without a session.

@@ -8,6 +8,13 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### ⚠ BREAKING CHANGES
+
+- The repository `octane-adapters` is now `octaneadapters`. The module path is
+  `github.com/evcorehq/octaneadapters`. The package names do not change.
+  The versions up to v0.3.0 keep the old path. The container images keep their
+  names.
+
 ### Documentation
 
 - Each package has a README with its overview, its examples if it has any, and an

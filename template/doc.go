@@ -10,5 +10,5 @@
 //
 // Each comment that starts with "Adapt" marks a place to change. The
 // operations that this CSMS has no API for come from
-// [github.com/evcorehq/octane-adapters/control.Unsupported].
+// [github.com/evcorehq/octaneadapters/control.Unsupported].
 package template

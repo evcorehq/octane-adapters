@@ -26,7 +26,7 @@ set -euo pipefail
 
 dir="${1:?usage: rig/make-certificates.sh <directory>}"
 days=7
-organization="octane-adapters rig"
+organization="octaneadapters rig"
 
 mkdir -p "${dir}"
 cd "${dir}"

@@ -1,7 +1,7 @@
 // Package codetics implements the Octane control contract for Codetics OCPP
 // 1.0.0, through its public HTTP API only. Codetics OCPP code is never changed.
 //
-// [Target] implements [github.com/evcorehq/octane-adapters/control.Target]:
+// [Target] implements [github.com/evcorehq/octaneadapters/control.Target]:
 //
 //   - Register a station: PATCH /api/v1/stations/{id}, or POST
 //     /api/v1/stations when it is absent, with its OCPP version and its
@@ -24,7 +24,7 @@
 // sets it, because the contract has no field for it.
 //
 // Codetics OCPP has no API for these steps, so they get
-// [github.com/evcorehq/octane-adapters/control.ErrNotSupported]:
+// [github.com/evcorehq/octaneadapters/control.ErrNotSupported]:
 //
 //   - The interval of the BootNotification answer, and whether an EV gets a
 //     charging profile for its needs. Both are settings of the whole CSMS.

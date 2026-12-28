@@ -8,7 +8,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/evcorehq/octane-adapters/control"
+	"github.com/evcorehq/octaneadapters/control"
 )
 
 // maxAnswerBytes bounds how much of an answer the adapter reads.

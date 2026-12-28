@@ -10,7 +10,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/evcorehq/octane-adapters/lab"
+	"github.com/evcorehq/octaneadapters/lab"
 )
 
 // A station uploads a log file. The server takes it only with the user and the

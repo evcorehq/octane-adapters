@@ -1,7 +1,7 @@
 # control
 
 ```go
-import "github.com/evcorehq/octane-adapters/control"
+import "github.com/evcorehq/octaneadapters/control"
 ```
 
 Package control serves the Octane control contract, version 1.
@@ -59,7 +59,7 @@ import (
     "net/http/httptest"
     "strings"
 
-    "github.com/evcorehq/octane-adapters/control"
+    "github.com/evcorehq/octaneadapters/control"
 )
 
 // myCSMS sends commands, and supports nothing else.
@@ -118,39 +118,39 @@ CP01 Reset {"type":"Soft"}
 
 | Name | What it is |
 | --- | --- |
-| [`InBackground`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#InBackground) | InBackground calls request and waits at most wait for its error. |
-| [`NewHandler`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#NewHandler) | NewHandler returns a handler that serves the control contract, version 1, with target. |
-| [`Run`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Run) | Run serves the control contract with target until ctx ends. |
-| [`BootNotification`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#BootNotification) | BootNotification is how the CSMS answers the BootNotification of one station (OCPP 1.6 section 6.4, BootNotification.conf; OCPP 2.x Part 2, BootNotificationResponse). |
-| [`IDToken`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#IDToken) | IDToken is how the CSMS answers an Authorize for one id token (OCPP 1.6 section 7.27, IdTagInfo; OCPP 2.x Part 2, IdTokenInfoType). |
-| [`QRCode`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#QRCode) | QRCode is the scan of the QR code of an EVSE by a driver (OCPP 2.1 use case C25). |
-| [`RunOptions`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#RunOptions) | RunOptions is what Run needs from the program around it. |
-| [`Station`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Station) | Station is what the CSMS learns about a station when the station is registered. |
-| [`Target`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Target) | Target is the CSMS-specific part of a control adapter. |
-| [`Unsupported`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Unsupported) | Unsupported is a Target that supports nothing: each method returns ErrNotSupported, and Octane then skips the stories that need the operation. |
-| [`Version16`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Version16) | The OCPP versions of the contract. |
-| [`Version201`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Version201) | The OCPP versions of the contract. |
-| [`Version21`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Version21) | The OCPP versions of the contract. |
-| [`QRCodeFaultWrongTOTP`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#QRCodeFaultWrongTOTP) | QRCodeFaultWrongTOTP is a wrong one-time password. |
-| [`QRCodeFaultNoStation`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#QRCodeFaultNoStation) | QRCodeFaultNoStation is a code without the id of the station. |
-| [`ErrUnknownStation`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#ErrUnknownStation) | ErrUnknownStation means the CSMS does not know the station. |
-| [`ErrNotSupported`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#ErrNotSupported) | ErrNotSupported means the adapter cannot do the operation for this CSMS. |
-| [`ErrCSMSRefused`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#ErrCSMSRefused) | ErrCSMSRefused means the CSMS refused the operator request. |
-| [`ErrCSMSUnavailable`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#ErrCSMSUnavailable) | ErrCSMSUnavailable means the adapter cannot reach the CSMS. |
+| [`InBackground`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#InBackground) | InBackground calls request and waits at most wait for its error. |
+| [`NewHandler`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#NewHandler) | NewHandler returns a handler that serves the control contract, version 1, with target. |
+| [`Run`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Run) | Run serves the control contract with target until ctx ends. |
+| [`BootNotification`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#BootNotification) | BootNotification is how the CSMS answers the BootNotification of one station (OCPP 1.6 section 6.4, BootNotification.conf; OCPP 2.x Part 2, BootNotificationResponse). |
+| [`IDToken`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#IDToken) | IDToken is how the CSMS answers an Authorize for one id token (OCPP 1.6 section 7.27, IdTagInfo; OCPP 2.x Part 2, IdTokenInfoType). |
+| [`QRCode`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#QRCode) | QRCode is the scan of the QR code of an EVSE by a driver (OCPP 2.1 use case C25). |
+| [`RunOptions`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#RunOptions) | RunOptions is what Run needs from the program around it. |
+| [`Station`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Station) | Station is what the CSMS learns about a station when the station is registered. |
+| [`Target`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Target) | Target is the CSMS-specific part of a control adapter. |
+| [`Unsupported`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Unsupported) | Unsupported is a Target that supports nothing: each method returns ErrNotSupported, and Octane then skips the stories that need the operation. |
+| [`Version16`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Version16) | The OCPP versions of the contract. |
+| [`Version201`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Version201) | The OCPP versions of the contract. |
+| [`Version21`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Version21) | The OCPP versions of the contract. |
+| [`QRCodeFaultWrongTOTP`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#QRCodeFaultWrongTOTP) | QRCodeFaultWrongTOTP is a wrong one-time password. |
+| [`QRCodeFaultNoStation`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#QRCodeFaultNoStation) | QRCodeFaultNoStation is a code without the id of the station. |
+| [`ErrUnknownStation`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#ErrUnknownStation) | ErrUnknownStation means the CSMS does not know the station. |
+| [`ErrNotSupported`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#ErrNotSupported) | ErrNotSupported means the adapter cannot do the operation for this CSMS. |
+| [`ErrCSMSRefused`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#ErrCSMSRefused) | ErrCSMSRefused means the CSMS refused the operator request. |
+| [`ErrCSMSUnavailable`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#ErrCSMSUnavailable) | ErrCSMSUnavailable means the adapter cannot reach the CSMS. |
 
-The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control).
-This package is part of [`octane-adapters`](../README.md).
+The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control).
+This package is part of [`octaneadapters`](../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
 then run `make readmes`._
 
-[ErrCSMSRefused]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#ErrCSMSRefused
-[ErrCSMSUnavailable]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#ErrCSMSUnavailable
-[ErrNotSupported]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#ErrNotSupported
-[ErrUnknownStation]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#ErrUnknownStation
-[NewHandler]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#NewHandler
-[Run]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Run
-[Target]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Target
-[Unsupported]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Unsupported
+[ErrCSMSRefused]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#ErrCSMSRefused
+[ErrCSMSUnavailable]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#ErrCSMSUnavailable
+[ErrNotSupported]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#ErrNotSupported
+[ErrUnknownStation]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#ErrUnknownStation
+[NewHandler]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#NewHandler
+[Run]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Run
+[Target]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Target
+[Unsupported]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Unsupported
 [net/http.Handler]: https://pkg.go.dev/net/http#Handler
 [os.Getenv]: https://pkg.go.dev/os#Getenv

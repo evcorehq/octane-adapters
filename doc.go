@@ -9,16 +9,16 @@
 //
 // # The packages
 //
-//   - [github.com/evcorehq/octane-adapters/control] is the SDK. It serves the
+//   - [github.com/evcorehq/octaneadapters/control] is the SDK. It serves the
 //     control contract for any CSMS.
-//   - [github.com/evcorehq/octane-adapters/template] is the start of an adapter
+//   - [github.com/evcorehq/octaneadapters/template] is the start of an adapter
 //     for another CSMS. Copy it, and follow docs/write-an-adapter.md.
-//   - [github.com/evcorehq/octane-adapters/citrineos],
-//     [github.com/evcorehq/octane-adapters/codetics],
-//     [github.com/evcorehq/octane-adapters/evtivity] and
-//     [github.com/evcorehq/octane-adapters/steve] are the adapters. Each has a
+//   - [github.com/evcorehq/octaneadapters/citrineos],
+//     [github.com/evcorehq/octaneadapters/codetics],
+//     [github.com/evcorehq/octaneadapters/evtivity] and
+//     [github.com/evcorehq/octaneadapters/steve] are the adapters. Each has a
 //     program in cmd, such as cmd/steve-adapter.
-//   - [github.com/evcorehq/octane-adapters/lab] plays the other parties that
+//   - [github.com/evcorehq/octaneadapters/lab] plays the other parties that
 //     some stories need, such as an OCSP responder.
 //
 // The adapter of the EVCore engine is in

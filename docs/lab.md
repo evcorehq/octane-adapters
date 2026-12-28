@@ -24,7 +24,7 @@ certificate with OpenSSL.
 ```sh
 LAB_V2G_CA_CERT_FILE=v2g.pem LAB_V2G_CA_KEY_FILE=v2g.key \
 LAB_TLS_CERT_FILE=server.pem LAB_TLS_KEY_FILE=server.key \
-  go run github.com/evcorehq/octane-adapters/cmd/lab@latest
+  go run github.com/evcorehq/octaneadapters/cmd/lab@latest
 ```
 
 The image does the same. The user of the image must be able to read the files:

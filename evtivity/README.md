@@ -1,13 +1,13 @@
 # evtivity
 
 ```go
-import "github.com/evcorehq/octane-adapters/evtivity"
+import "github.com/evcorehq/octaneadapters/evtivity"
 ```
 
 Package evtivity implements the Octane control contract for EVtivity CSMS
 0.1.56, through its public REST API only. EVtivity code is never changed.
 
-[Target] implements [github.com/evcorehq/octane-adapters/control.Target]:
+[Target] implements [github.com/evcorehq/octaneadapters/control.Target]:
 
 - Register a station: GET /v1/stations finds it, POST /v1/stations creates it. A
   blocked station is unblocked and a pending one is approved, so the CSMS
@@ -28,7 +28,7 @@ meter value interval, or GetBaseReport. No setting stops them, and OCPP allows
 them. A station of Octane answers them.
 
 EVtivity has no API for these steps, so they get
-[github.com/evcorehq/octane-adapters/control.ErrNotSupported]:
+[github.com/evcorehq/octaneadapters/control.ErrNotSupported]:
 
 - Set the BootNotification answer. A station has no interval of its own:
   EVtivity sends the interval of its settings, which it keeps for a minute. It
@@ -57,8 +57,8 @@ import (
     "strings"
     "time"
 
-    "github.com/evcorehq/octane-adapters/control"
-    "github.com/evcorehq/octane-adapters/evtivity"
+    "github.com/evcorehq/octaneadapters/control"
+    "github.com/evcorehq/octaneadapters/evtivity"
 )
 
 // timeout bounds each request to the API of the CSMS.
@@ -121,17 +121,17 @@ Output:
 
 | Name | What it is |
 | --- | --- |
-| [`Config`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/evtivity#Config) | Config is the configuration of a Target. |
-| [`Target`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/evtivity#Target) | Target implements control.Target for EVtivity. |
-| [`New`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/evtivity#New) | New returns a Target for cfg. |
-| [`ErrConfig`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/evtivity#ErrConfig) | ErrConfig means that a Config is not valid. |
+| [`Config`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/evtivity#Config) | Config is the configuration of a Target. |
+| [`Target`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/evtivity#Target) | Target implements control.Target for EVtivity. |
+| [`New`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/evtivity#New) | New returns a Target for cfg. |
+| [`ErrConfig`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/evtivity#ErrConfig) | ErrConfig means that a Config is not valid. |
 
-The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octane-adapters/evtivity).
-This package is part of [`octane-adapters`](../README.md).
+The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octaneadapters/evtivity).
+This package is part of [`octaneadapters`](../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
 then run `make readmes`._
 
-[Target]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/evtivity#Target
-[github.com/evcorehq/octane-adapters/control.ErrNotSupported]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#ErrNotSupported
-[github.com/evcorehq/octane-adapters/control.Target]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Target
+[Target]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/evtivity#Target
+[github.com/evcorehq/octaneadapters/control.ErrNotSupported]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#ErrNotSupported
+[github.com/evcorehq/octaneadapters/control.Target]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Target

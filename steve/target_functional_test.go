@@ -18,8 +18,8 @@ import (
 	"time"
 
 	"github.com/evcorehq/ocpp16types"
-	"github.com/evcorehq/octane-adapters/control"
-	"github.com/evcorehq/octane-adapters/steve"
+	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/steve"
 )
 
 const (

@@ -1,11 +1,11 @@
-# octane-adapters
+# octaneadapters
 
-[![CI](https://github.com/evcorehq/octane-adapters/actions/workflows/ci.yml/badge.svg)](https://github.com/evcorehq/octane-adapters/actions/workflows/ci.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/evcorehq/octane-adapters.svg)](https://pkg.go.dev/github.com/evcorehq/octane-adapters)
-[![Go version](https://img.shields.io/github/go-mod/go-version/evcorehq/octane-adapters?logo=go)](#requirements)
+[![CI](https://github.com/evcorehq/octaneadapters/actions/workflows/ci.yml/badge.svg)](https://github.com/evcorehq/octaneadapters/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/evcorehq/octaneadapters.svg)](https://pkg.go.dev/github.com/evcorehq/octaneadapters)
+[![Go version](https://img.shields.io/github/go-mod/go-version/evcorehq/octaneadapters?logo=go)](#requirements)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-`octane-adapters` holds the control adapters that let Octane test a CSMS,
+`octaneadapters` holds the control adapters that let Octane test a CSMS,
 and the SDK to write one.
 
 > **Status:** v0.3.0. It has adapters for CitrineOS, Codetics OCPP, EVtivity and
@@ -62,7 +62,7 @@ every piece can be used alone, by any project.
 ## Install
 
 ```sh
-go get github.com/evcorehq/octane-adapters
+go get github.com/evcorehq/octaneadapters
 ```
 
 ## Usage
@@ -73,7 +73,7 @@ Run the adapter for CitrineOS, and give its address to Octane:
 CONTROL_LISTEN_ADDRESS=127.0.0.1:8100 \
 CITRINEOS_API_URL=http://localhost:8080 \
 CITRINEOS_GRAPHQL_URL=http://localhost:8090/v1/graphql \
-  go run github.com/evcorehq/octane-adapters/cmd/citrineos-adapter@main
+  go run github.com/evcorehq/octaneadapters/cmd/citrineos-adapter@main
 
 octane run --control-endpoint http://127.0.0.1:8100 ...
 ```
@@ -109,10 +109,10 @@ RIG_STORIES=scenarios/v16/authorize_idtag_blocked.story rig/run.sh evtivity
 ```
 
 To write an adapter in Go, embed
-[`control.Unsupported`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Unsupported)
+[`control.Unsupported`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Unsupported)
 in your own type and write the methods that your CSMS has an API for. Then
 pass it to
-[`control.Run`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Run).
+[`control.Run`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Run).
 The package checks every request against the OCPP rules, and writes every
 answer of the contract.
 
@@ -147,7 +147,7 @@ modules:
 
 ## Documentation
 
-- [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octane-adapters): the API
+- [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octaneadapters): the API
   reference and the runnable examples.
 - [docs/](docs/README.md): design notes and architecture decision records.
 - [docs/testing.md](docs/testing.md): the testing policy: the test

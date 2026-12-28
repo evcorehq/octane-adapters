@@ -28,8 +28,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/evcorehq/octane-adapters/codetics"
-	"github.com/evcorehq/octane-adapters/control"
+	"github.com/evcorehq/octaneadapters/codetics"
+	"github.com/evcorehq/octaneadapters/control"
 )
 
 const (

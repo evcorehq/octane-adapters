@@ -1,7 +1,7 @@
 # template
 
 ```go
-import "github.com/evcorehq/octane-adapters/template"
+import "github.com/evcorehq/octaneadapters/template"
 ```
 
 Package template is the start of a control adapter for your CSMS. Copy it
@@ -16,7 +16,7 @@ It talks to a CSMS that does not exist, with a small REST API:
 
 Each comment that starts with "Adapt" marks a place to change. The operations
 that this CSMS has no API for come from
-[github.com/evcorehq/octane-adapters/control.Unsupported].
+[github.com/evcorehq/octaneadapters/control.Unsupported].
 
 ## Example
 
@@ -35,8 +35,8 @@ import (
     "strings"
     "time"
 
-    "github.com/evcorehq/octane-adapters/control"
-    "github.com/evcorehq/octane-adapters/template"
+    "github.com/evcorehq/octaneadapters/control"
+    "github.com/evcorehq/octaneadapters/template"
 )
 
 // timeout bounds each request to the API of the CSMS.
@@ -97,15 +97,15 @@ Output:
 
 | Name | What it is |
 | --- | --- |
-| [`Config`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/template#Config) | Config is the configuration of a Target. |
-| [`Target`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/template#Target) | Target does the operator steps of Octane through the API of the CSMS. |
-| [`New`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/template#New) | New returns a Target for cfg. |
-| [`ErrConfig`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/template#ErrConfig) | ErrConfig means that a Config is not valid. |
+| [`Config`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/template#Config) | Config is the configuration of a Target. |
+| [`Target`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/template#Target) | Target does the operator steps of Octane through the API of the CSMS. |
+| [`New`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/template#New) | New returns a Target for cfg. |
+| [`ErrConfig`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/template#ErrConfig) | ErrConfig means that a Config is not valid. |
 
-The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octane-adapters/template).
-This package is part of [`octane-adapters`](../README.md).
+The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octaneadapters/template).
+This package is part of [`octaneadapters`](../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
 then run `make readmes`._
 
-[github.com/evcorehq/octane-adapters/control.Unsupported]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Unsupported
+[github.com/evcorehq/octaneadapters/control.Unsupported]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Unsupported

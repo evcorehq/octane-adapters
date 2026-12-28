@@ -1,7 +1,7 @@
 # lab
 
 ```sh
-go install github.com/evcorehq/octane-adapters/cmd/lab@latest
+go install github.com/evcorehq/octaneadapters/cmd/lab@latest
 ```
 
 Command lab runs the parties that some Octane stories need next to the CSMS: a
@@ -28,7 +28,7 @@ It reads its settings from the environment:
 GET /values.json returns the values of the run, for the flag --values-file of
 Octane. The program stops on SIGINT or SIGTERM.
 
-This package is part of [`octane-adapters`](../../README.md).
+This package is part of [`octaneadapters`](../../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
 then run `make readmes`._

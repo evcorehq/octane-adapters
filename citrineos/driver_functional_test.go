@@ -7,7 +7,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/evcorehq/octane-adapters/control"
+	"github.com/evcorehq/octaneadapters/control"
 )
 
 // CitrineOS has no API for the operator steps of OCPP 2.1.
