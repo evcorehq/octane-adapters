@@ -1,4 +1,4 @@
-module github.com/evcorehq/octane-adapters
+module github.com/evcorehq/octaneadapters
 
 go 1.26.0
 

@@ -41,7 +41,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/evcorehq/octane-adapters/lab"
+	"github.com/evcorehq/octaneadapters/lab"
 )
 
 const (

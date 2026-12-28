@@ -1,13 +1,13 @@
 # codetics
 
 ```go
-import "github.com/evcorehq/octane-adapters/codetics"
+import "github.com/evcorehq/octaneadapters/codetics"
 ```
 
 Package codetics implements the Octane control contract for Codetics OCPP 1.0.0,
 through its public HTTP API only. Codetics OCPP code is never changed.
 
-[Target] implements [github.com/evcorehq/octane-adapters/control.Target]:
+[Target] implements [github.com/evcorehq/octaneadapters/control.Target]:
 
 - Register a station: PATCH /api/v1/stations/{id}, or POST /api/v1/stations when
   it is absent, with its OCPP version and its security profile. PUT
@@ -28,7 +28,7 @@ Codetics OCPP has one way to show the cost for each station. Config.CostMode
 sets it, because the contract has no field for it.
 
 Codetics OCPP has no API for these steps, so they get
-[github.com/evcorehq/octane-adapters/control.ErrNotSupported]:
+[github.com/evcorehq/octaneadapters/control.ErrNotSupported]:
 
 - The interval of the BootNotification answer, and whether an EV gets a charging
   profile for its needs. Both are settings of the whole CSMS.
@@ -57,8 +57,8 @@ import (
     "strings"
     "time"
 
-    "github.com/evcorehq/octane-adapters/codetics"
-    "github.com/evcorehq/octane-adapters/control"
+    "github.com/evcorehq/octaneadapters/codetics"
+    "github.com/evcorehq/octaneadapters/control"
 )
 
 // timeout bounds each request to the API of the CSMS.
@@ -121,17 +121,17 @@ Output:
 
 | Name | What it is |
 | --- | --- |
-| [`Config`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/codetics#Config) | Config is the configuration of a Target. |
-| [`Target`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/codetics#Target) | Target does the operator steps of Octane through the API of Codetics OCPP. |
-| [`New`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/codetics#New) | New returns a Target for cfg. |
-| [`ErrConfig`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/codetics#ErrConfig) | ErrConfig means that a Config is not valid. |
+| [`Config`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/codetics#Config) | Config is the configuration of a Target. |
+| [`Target`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/codetics#Target) | Target does the operator steps of Octane through the API of Codetics OCPP. |
+| [`New`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/codetics#New) | New returns a Target for cfg. |
+| [`ErrConfig`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/codetics#ErrConfig) | ErrConfig means that a Config is not valid. |
 
-The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octane-adapters/codetics).
-This package is part of [`octane-adapters`](../README.md).
+The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octaneadapters/codetics).
+This package is part of [`octaneadapters`](../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
 then run `make readmes`._
 
-[Target]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/codetics#Target
-[github.com/evcorehq/octane-adapters/control.ErrNotSupported]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#ErrNotSupported
-[github.com/evcorehq/octane-adapters/control.Target]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Target
+[Target]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/codetics#Target
+[github.com/evcorehq/octaneadapters/control.ErrNotSupported]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#ErrNotSupported
+[github.com/evcorehq/octaneadapters/control.Target]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Target

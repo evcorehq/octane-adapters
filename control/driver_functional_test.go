@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/evcorehq/octane-adapters/control"
+	"github.com/evcorehq/octaneadapters/control"
 )
 
 const (

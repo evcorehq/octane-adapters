@@ -59,7 +59,7 @@ go test ./mycsms ./cmd/mycsms-adapter
 
 In your own repository, copy the same two folders, change the import path of the
 package to yours, and run
-`go get github.com/evcorehq/octane-adapters@main`. Keep the import of `control`.
+`go get github.com/evcorehq/octaneadapters@main`. Keep the import of `control`.
 
 The template already works, against a CSMS that does not exist. Each comment that
 starts with "Adapt" marks a place to change.
@@ -268,7 +268,7 @@ OCPP-J address:        ws://localhost:9000
 How to start the CSMS: docker compose up
 
 Read the section "Agentic" of this guide first and follow its steps in order:
-https://raw.githubusercontent.com/evcorehq/octane-adapters/main/docs/write-an-adapter.md
+https://raw.githubusercontent.com/evcorehq/octaneadapters/main/docs/write-an-adapter.md
 
 Show me the map of step 2 before you write code. Finish with the report of
 step 7.
@@ -289,7 +289,7 @@ Read these before you write code:
 
 | What | Where |
 | --- | --- |
-| The interface to implement, and its errors | `go doc -all github.com/evcorehq/octane-adapters/control` |
+| The interface to implement, and its errors | `go doc -all github.com/evcorehq/octaneadapters/control` |
 | The start of the code, to copy | [template/target.go](../template/target.go), [cmd/template-adapter/main.go](../cmd/template-adapter/main.go) |
 | Its tests, to change | [template/target_functional_test.go](../template/target_functional_test.go) |
 | Two finished adapters for a REST API: one route for each action, and one route for all of them | [evtivity/](../evtivity/doc.go), [codetics/](../codetics/doc.go) |

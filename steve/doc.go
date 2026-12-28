@@ -2,7 +2,7 @@
 // OCPP 1.6 only. It uses the REST API of SteVe, and its web pages for what the
 // API lacks. SteVe code is never changed.
 //
-// [Target] implements [github.com/evcorehq/octane-adapters/control.Target]:
+// [Target] implements [github.com/evcorehq/octaneadapters/control.Target]:
 //
 //   - Register a station: the form of the page /manager/chargepoints, with
 //     the registration status Accepted, the security profile and the password.
@@ -19,7 +19,7 @@
 // place of the one of the request. A story reads the number on the wire.
 //
 // SteVe has no API for these steps, so they get
-// [github.com/evcorehq/octane-adapters/control.ErrNotSupported]:
+// [github.com/evcorehq/octaneadapters/control.ErrNotSupported]:
 //
 //   - Set the BootNotification answer. SteVe has one interval for all
 //     stations.

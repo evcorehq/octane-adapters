@@ -2,7 +2,7 @@
 // v2.1.0, through CitrineOS's public APIs only. CitrineOS code is never
 // changed.
 //
-// [Target] implements [github.com/evcorehq/octane-adapters/control.Target]:
+// [Target] implements [github.com/evcorehq/octaneadapters/control.Target]:
 //
 //   - Register a station: GraphQL ChargingStations, read by
 //     ocppConnectionName, insert when absent, with the protocol of its
@@ -26,10 +26,10 @@
 //
 // CitrineOS v2.1.0 has no OCPP 1.6 REST endpoint for ReserveNow and
 // CancelReservation. [Target.SendCommand] returns
-// [github.com/evcorehq/octane-adapters/control.ErrNotSupported] for them,
+// [github.com/evcorehq/octaneadapters/control.ErrNotSupported] for them,
 // so the control contract answers 501 not_supported. The same holds for the
 // operations of OCPP 2.1 without an API: limit a transaction, provide charging
 // profiles, pay, scan a QR code, and the account of a driver. A transport error
 // (connection refused, timeout) is
-// [github.com/evcorehq/octane-adapters/control.ErrCSMSUnavailable].
+// [github.com/evcorehq/octaneadapters/control.ErrCSMSUnavailable].
 package citrineos

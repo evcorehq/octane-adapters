@@ -26,8 +26,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/evcorehq/octane-adapters/control"
-	"github.com/evcorehq/octane-adapters/evtivity"
+	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/evtivity"
 )
 
 const (

@@ -17,7 +17,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/evcorehq/octane-adapters/lab"
+	"github.com/evcorehq/octaneadapters/lab"
 	"golang.org/x/crypto/ocsp"
 )
 

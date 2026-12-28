@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/evcorehq/octane-adapters/control"
-	"github.com/evcorehq/octane-adapters/template"
+	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/template"
 )
 
 // timeout bounds each request to the API of the CSMS.

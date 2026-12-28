@@ -1,7 +1,7 @@
 // Package evtivity implements the Octane control contract for EVtivity CSMS
 // 0.1.56, through its public REST API only. EVtivity code is never changed.
 //
-// [Target] implements [github.com/evcorehq/octane-adapters/control.Target]:
+// [Target] implements [github.com/evcorehq/octaneadapters/control.Target]:
 //
 //   - Register a station: GET /v1/stations finds it, POST /v1/stations creates
 //     it. A blocked station is unblocked and a pending one is approved, so the
@@ -23,7 +23,7 @@
 // allows them. A station of Octane answers them.
 //
 // EVtivity has no API for these steps, so they get
-// [github.com/evcorehq/octane-adapters/control.ErrNotSupported]:
+// [github.com/evcorehq/octaneadapters/control.ErrNotSupported]:
 //
 //   - Set the BootNotification answer. A station has no interval of its own:
 //     EVtivity sends the interval of its settings, which it keeps for a minute.

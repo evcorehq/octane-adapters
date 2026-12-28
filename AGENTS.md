@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This file is for people and coding agents who change `octane-adapters`. It lists
+This file is for people and coding agents who change `octaneadapters`. It lists
 the tools you need, the commands to run and the rules of the project.
 [CONTRIBUTING.md](CONTRIBUTING.md) explains the pull request process.
 
@@ -9,7 +9,7 @@ To write an adapter for a CSMS, follow the section
 
 ## What this repository is
 
-`octane-adapters` holds the control adapters that let Octane test a CSMS,
+`octaneadapters` holds the control adapters that let Octane test a CSMS,
 and the SDK to write one. It also holds the lab: the program that plays the other
 parties of some stories, such as an OCSP responder ([ADR 0001](docs/adr/0001-lab-program.md)).
 

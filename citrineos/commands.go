@@ -1,6 +1,6 @@
 package citrineos
 
-import "github.com/evcorehq/octane-adapters/control"
+import "github.com/evcorehq/octaneadapters/control"
 
 // CitrineOS modules (event groups) of the OCPP REST endpoints.
 const (

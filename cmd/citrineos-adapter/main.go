@@ -31,8 +31,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/evcorehq/octane-adapters/citrineos"
-	"github.com/evcorehq/octane-adapters/control"
+	"github.com/evcorehq/octaneadapters/citrineos"
+	"github.com/evcorehq/octaneadapters/control"
 )
 
 const (

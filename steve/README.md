@@ -1,14 +1,14 @@
 # steve
 
 ```go
-import "github.com/evcorehq/octane-adapters/steve"
+import "github.com/evcorehq/octaneadapters/steve"
 ```
 
 Package steve implements the Octane control contract for SteVe 3.15.0, with OCPP
 1.6 only. It uses the REST API of SteVe, and its web pages for what the API
 lacks. SteVe code is never changed.
 
-[Target] implements [github.com/evcorehq/octane-adapters/control.Target]:
+[Target] implements [github.com/evcorehq/octaneadapters/control.Target]:
 
 - Register a station: the form of the page /manager/chargepoints, with the
   registration status Accepted, the security profile and the password. The form
@@ -24,7 +24,7 @@ requestId of GetLog and SignedUpdateFirmware. It sends its own number in place
 of the one of the request. A story reads the number on the wire.
 
 SteVe has no API for these steps, so they get
-[github.com/evcorehq/octane-adapters/control.ErrNotSupported]:
+[github.com/evcorehq/octaneadapters/control.ErrNotSupported]:
 
 - Set the BootNotification answer. SteVe has one interval for all stations.
 - Security profile 3. SteVe learns the serial number and the CPO name from the
@@ -61,8 +61,8 @@ import (
     "strings"
     "time"
 
-    "github.com/evcorehq/octane-adapters/control"
-    "github.com/evcorehq/octane-adapters/steve"
+    "github.com/evcorehq/octaneadapters/control"
+    "github.com/evcorehq/octaneadapters/steve"
 )
 
 // timeout bounds each request to the API of the CSMS.
@@ -127,17 +127,17 @@ Output:
 
 | Name | What it is |
 | --- | --- |
-| [`Config`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/steve#Config) | Config is the configuration of a Target. |
-| [`Target`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/steve#Target) | Target does the operator steps of Octane in SteVe. |
-| [`New`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/steve#New) | New returns a Target for cfg. |
-| [`ErrConfig`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/steve#ErrConfig) | ErrConfig means that a Config is not valid. |
+| [`Config`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/steve#Config) | Config is the configuration of a Target. |
+| [`Target`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/steve#Target) | Target does the operator steps of Octane in SteVe. |
+| [`New`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/steve#New) | New returns a Target for cfg. |
+| [`ErrConfig`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/steve#ErrConfig) | ErrConfig means that a Config is not valid. |
 
-The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octane-adapters/steve).
-This package is part of [`octane-adapters`](../README.md).
+The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octaneadapters/steve).
+This package is part of [`octaneadapters`](../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
 then run `make readmes`._
 
-[Target]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/steve#Target
-[github.com/evcorehq/octane-adapters/control.ErrNotSupported]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#ErrNotSupported
-[github.com/evcorehq/octane-adapters/control.Target]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Target
+[Target]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/steve#Target
+[github.com/evcorehq/octaneadapters/control.ErrNotSupported]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#ErrNotSupported
+[github.com/evcorehq/octaneadapters/control.Target]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Target

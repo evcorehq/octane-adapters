@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/evcorehq/octane-adapters/control"
+	"github.com/evcorehq/octaneadapters/control"
 )
 
 // commandWait is how long SendCommand waits for an early refusal. SteVe

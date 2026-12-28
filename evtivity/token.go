@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/evcorehq/ocpp16types"
-	"github.com/evcorehq/octane-adapters/control"
+	"github.com/evcorehq/octaneadapters/control"
 )
 
 // The statuses that EVtivity can answer for a token of its own.

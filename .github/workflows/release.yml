@@ -113,6 +113,6 @@ jobs:
             ${{ env.IMAGE }}:${{ github.ref_name }}
             ${{ env.IMAGE }}:latest
           labels: |
-            org.opencontainers.image.source=https://github.com/evcorehq/octane-adapters
+            org.opencontainers.image.source=https://github.com/evcorehq/octaneadapters
             org.opencontainers.image.version=${{ github.ref_name }}
             org.opencontainers.image.licenses=MIT

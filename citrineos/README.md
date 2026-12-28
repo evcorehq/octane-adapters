@@ -1,13 +1,13 @@
 # citrineos
 
 ```go
-import "github.com/evcorehq/octane-adapters/citrineos"
+import "github.com/evcorehq/octaneadapters/citrineos"
 ```
 
 Package citrineos implements the Octane control contract for CitrineOS v2.1.0,
 through CitrineOS's public APIs only. CitrineOS code is never changed.
 
-[Target] implements [github.com/evcorehq/octane-adapters/control.Target]:
+[Target] implements [github.com/evcorehq/octaneadapters/control.Target]:
 
 - Register a station: GraphQL ChargingStations, read by ocppConnectionName,
   insert when absent, with the protocol of its OCPP version. A basicAuthPassword
@@ -29,12 +29,12 @@ CitrineOS, the same data API the CitrineOS operator UI uses.
 
 CitrineOS v2.1.0 has no OCPP 1.6 REST endpoint for ReserveNow and
 CancelReservation. [Target.SendCommand] returns
-[github.com/evcorehq/octane-adapters/control.ErrNotSupported] for them, so the
+[github.com/evcorehq/octaneadapters/control.ErrNotSupported] for them, so the
 control contract answers 501 not_supported. The same holds for the operations of
 OCPP 2.1 without an API: limit a transaction, provide charging profiles, pay,
 scan a QR code, and the account of a driver. A transport error (connection
 refused, timeout) is
-[github.com/evcorehq/octane-adapters/control.ErrCSMSUnavailable].
+[github.com/evcorehq/octaneadapters/control.ErrCSMSUnavailable].
 
 ## Example
 
@@ -53,8 +53,8 @@ import (
     "strings"
     "time"
 
-    "github.com/evcorehq/octane-adapters/citrineos"
-    "github.com/evcorehq/octane-adapters/control"
+    "github.com/evcorehq/octaneadapters/citrineos"
+    "github.com/evcorehq/octaneadapters/control"
 )
 
 // timeout bounds each request to the API of the CSMS.
@@ -122,21 +122,21 @@ Output:
 
 | Name | What it is |
 | --- | --- |
-| [`Config`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/citrineos#Config) | Config is the configuration of a Target. |
-| [`Target`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/citrineos#Target) | Target implements control.Target for CitrineOS v2.1.0. |
-| [`New`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/citrineos#New) | New returns a Target for cfg. |
-| [`ErrConfig`](https://pkg.go.dev/github.com/evcorehq/octane-adapters/citrineos#ErrConfig) | ErrConfig means a Config field is missing or wrong. |
+| [`Config`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/citrineos#Config) | Config is the configuration of a Target. |
+| [`Target`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/citrineos#Target) | Target implements control.Target for CitrineOS v2.1.0. |
+| [`New`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/citrineos#New) | New returns a Target for cfg. |
+| [`ErrConfig`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/citrineos#ErrConfig) | ErrConfig means a Config field is missing or wrong. |
 
-The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octane-adapters/citrineos).
-This package is part of [`octane-adapters`](../README.md).
+The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octaneadapters/citrineos).
+This package is part of [`octaneadapters`](../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
 then run `make readmes`._
 
-[Target.SendCommand]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/citrineos#Target.SendCommand
-[Target]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/citrineos#Target
-[github.com/evcorehq/octane-adapters/control.ErrCSMSUnavailable]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#ErrCSMSUnavailable
-[github.com/evcorehq/octane-adapters/control.ErrNotSupported]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#ErrNotSupported
-[github.com/evcorehq/octane-adapters/control.Target]: https://pkg.go.dev/github.com/evcorehq/octane-adapters/control#Target
+[Target.SendCommand]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/citrineos#Target.SendCommand
+[Target]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/citrineos#Target
+[github.com/evcorehq/octaneadapters/control.ErrCSMSUnavailable]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#ErrCSMSUnavailable
+[github.com/evcorehq/octaneadapters/control.ErrNotSupported]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#ErrNotSupported
+[github.com/evcorehq/octaneadapters/control.Target]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Target
 [http.DefaultClient]: https://pkg.go.dev/net/http#DefaultClient
 [time.Now]: https://pkg.go.dev/time#Now

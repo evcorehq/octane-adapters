@@ -1,7 +1,7 @@
 # steve-adapter
 
 ```sh
-go install github.com/evcorehq/octane-adapters/cmd/steve-adapter@latest
+go install github.com/evcorehq/octaneadapters/cmd/steve-adapter@latest
 ```
 
 Command steve-adapter serves the Octane control contract for SteVe 3.15.0.
@@ -19,7 +19,7 @@ It reads its settings from the environment:
 
 It logs one line per request with log/slog, and stops on SIGINT or SIGTERM.
 
-This package is part of [`octane-adapters`](../../README.md).
+This package is part of [`octaneadapters`](../../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
 then run `make readmes`._
