@@ -48,6 +48,10 @@ services:
 
   lab:
     extends: {file: ../services.yaml, service: lab}
+    networks:
+      default:
+      provider:
+        aliases: [provider]
 
   octane:
     extends: {file: ../services.yaml, service: octane}
@@ -82,9 +86,9 @@ services:
   #   ocpp.clockAlignedInterval 0    no clock-aligned readings
   #   ocpp.heartbeatInterval 30      the interval of a BootNotification answer. The
   #                                  stories ask for 30 seconds
-  #   pnc.enabled, pnc.provider      Plug and Charge, with a CA of EVtivity
+  #   pnc.enabled, pnc.provider      Plug and Charge, with the lab as the contract
+  #                                  certificate provider
   #   pnc.ocsp.allowedPrivateHosts   EVtivity may ask the OCSP responder of the lab
-  #   pnc.local.emaid...             the operator in the contract ids
   #
   # EVtivity reads its settings once a minute, so they are there before the
   # OCPP server starts.
@@ -163,6 +167,7 @@ services:
     networks:
       default:
         aliases: [csms]
+      provider:
     healthcheck:
       test:
         - CMD
@@ -226,6 +231,15 @@ services:
         condition: service_healthy
       ocpp-ecdsa:
         condition: service_healthy
+
+# EVtivity refuses a certificate provider with a private address. So the lab has
+# an address here from a range that EVtivity counts as public. The range is
+# reserved for AMT relays (RFC 7450), so it hides no host that EVtivity needs.
+networks:
+  provider:
+    ipam:
+      config:
+        - subnet: 192.52.193.${RIG_SUBNET:-64}/28
 
 volumes:
   tls:

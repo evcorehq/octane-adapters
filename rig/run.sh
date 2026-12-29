@@ -60,6 +60,11 @@ one() {
   if ((status > 1)) || { ((status == 1)) && [[ -z "$2" ]]; }; then
     return "${status}"
   fi
+  # A run that ended before its stories has no report.
+  if ! compgen -G "${RIG_RESULTS}/${2:-short}/*/octane.json" >/dev/null; then
+    echo "rig: $1 ${2:-short} has no report" >&2
+    return 1
+  fi
 }
 
 # versions_of <run>: every version that the CSMS speaks, one after the other.
@@ -80,7 +85,7 @@ case "${mode}" in
     for ((run = 1; run <= ${RIG_RUNS:-3}; run++)); do
       if [[ "${RIG_PARALLEL:-0}" == 1 ]]; then
         # Each run has servers and networks of its own.
-        COMPOSE_PROJECT_NAME="rig-${csms}-${run}" RIG_SUBNET="$((100 + run))" \
+        COMPOSE_PROJECT_NAME="rig-${csms}-${run}" RIG_SUBNET="$((16 * run))" \
           versions_of "${run}" &
         pids+=("$!")
       else

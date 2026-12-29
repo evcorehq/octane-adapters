@@ -2,6 +2,7 @@ package lab
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/rand"
 	"crypto/x509"
 	"embed"
@@ -64,16 +65,25 @@ var recorded embed.FS
 //     contract certificates (use cases M01 and M02): one for ISO 15118-2, three
 //     for ISO 15118-20. The answers are recorded messages, so an EV cannot use
 //     them.
+//
+// EVtivity asks for the certificates below /.well-known/est, and sends the
+// request of a [PoolPath] to POST /ccp/getSignedContractData.
 func (c *Contracts) Provider() http.Handler {
 	token := rand.Text()
 	closed := http.NewServeMux()
-	closed.HandleFunc("POST /.well-known/cpo/simpleenroll", c.enroll)
-	closed.HandleFunc("GET /.well-known/cpo/cacerts",
-		func(writer http.ResponseWriter, _ *http.Request) {
-			writeCertificates(writer, c.cpoSubCA.Certificate, c.root)
-		})
+
+	for _, label := range []string{"cpo", "est"} {
+		closed.HandleFunc(
+			"POST /.well-known/"+label+"/simpleenroll", c.enroll)
+		closed.HandleFunc("GET /.well-known/"+label+"/cacerts",
+			func(writer http.ResponseWriter, _ *http.Request) {
+				writeCertificates(writer, c.cpoSubCA.Certificate, c.root)
+			})
+	}
+
 	closed.HandleFunc("GET /v1/root/rootCerts", c.rootCertificates)
 	closed.HandleFunc("POST /v1/ccp/signedContractData", signedContractData)
+	closed.HandleFunc("POST /ccp/getSignedContractData", contractPool)
 
 	open := http.NewServeMux()
 	open.HandleFunc("POST "+PoolPath, contractPool)
@@ -200,7 +210,7 @@ const errBody = "read the request"
 const PoolPath = "/pool"
 
 // contractPool answers the request of an EV with recorded messages, one for
-// each contract.
+// each contract. A request without a schema is one of ISO 15118-2.
 func contractPool(writer http.ResponseWriter, request *http.Request) {
 	var question struct {
 		Request []byte `json:"exiRequest"`
@@ -216,7 +226,8 @@ func contractPool(writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 
-	recordings, ok := recordedAnswers(writer, question.Schema, question.Request)
+	recordings, ok := recordedAnswers(
+		writer, cmp.Or(question.Schema, namespace2), question.Request)
 	if ok {
 		writeJSON(writer, map[string]any{
 			"status": "Accepted", "exiResponse": recordings[first],

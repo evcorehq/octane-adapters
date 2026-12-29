@@ -64,6 +64,9 @@ token to `/token` below it. For CitrineOS v2.1.0:
 CITRINEOS_INTEGRATIONS_V2GCA='{"hubject":{"baseUrl":"http://lab:8110","tokenUrl":"http://lab:8110/token"}}'
 ```
 
+EVtivity asks for the certificates below `/.well-known/est`, and for the response
+for the EV at `POST /ccp/getSignedContractData`. The provider answers there too.
+
 `POST /pool` takes the same request of an EV without a token, as `exiRequest`
 and `iso15118SchemaVersion` in JSON. Codetics OCPP asks it with
 `OCPP_CONTRACT_POOLS=http://lab:8110/pool`, and EV Supervision Lite with

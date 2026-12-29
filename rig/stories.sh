@@ -54,7 +54,15 @@ check_mode="$(setting RIG_CHECK)"
 if [[ "${check_mode:-1}" != 0 ]]; then
   check=(adapter check "${control}")
   [[ "${check_mode}" == adapter ]] || check+=(--csms-endpoint "${endpoint}")
-  octane "${check[@]}"
+  # The first requests can be too slow for a CSMS that has just started. So a
+  # failed check gets two more attempts.
+  for attempt in 1 2 3; do
+    status=0
+    octane "${check[@]}" || status=$?
+    ((status != 0 && attempt < 3)) || break
+    sleep 20
+  done
+  ((status == 0)) || exit "${status}"
 fi
 
 flags=(

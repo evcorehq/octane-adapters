@@ -330,6 +330,39 @@ func TestContractPool(t *testing.T) {
 	}
 }
 
+// EVtivity asks with paths of its own, and names no version of ISO 15118.
+func TestProviderOfEVtivity(t *testing.T) {
+	t.Parallel()
+
+	provider := newIssued(t).contracts.Provider()
+	token := logIn(t, provider)
+	_, signing := signingRequest(t)
+	exi := base64.StdEncoding.EncodeToString([]byte(updateRequest))
+
+	for _, test := range []struct{ method, path, body, want string }{
+		{
+			http.MethodPost, "/.well-known/est/simpleenroll",
+			base64.StdEncoding.EncodeToString(signing), "",
+		},
+		{http.MethodGet, "/.well-known/est/cacerts", "", ""},
+		{
+			http.MethodPost, "/ccp/getSignedContractData",
+			`{"exiRequest":"` + exi + `"}`, `"exiResponse":"gJ`,
+		},
+	} {
+		status, body := call(
+			t, provider, test.method, test.path, token, test.body)
+		if status != http.StatusOK || !strings.Contains(body, test.want) {
+			t.Errorf("%s: status = %d, %s", test.path, status, body)
+		}
+
+		status, _ = call(t, provider, test.method, test.path, "", test.body)
+		if status != http.StatusUnauthorized {
+			t.Errorf("%s without a token: status = %d", test.path, status)
+		}
+	}
+}
+
 func TestContractPoolRefuses(t *testing.T) {
 	t.Parallel()
 

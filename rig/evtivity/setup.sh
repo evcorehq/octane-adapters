@@ -3,7 +3,7 @@
 #
 #   - the root certificate of the rig is one that EVtivity trusts for Plug and
 #     Charge;
-#   - EVtivity makes its own CA for contract certificates (pnc.provider local);
+#   - the lab is the contract certificate provider (pnc.provider hubject);
 #   - the station CP01 has its client certificate. EVtivity takes a certificate
 #     with security profile 3 only when the station got it with SignCertificate,
 #     and has no API for the certificate of a new station. So the station asks for
@@ -45,7 +45,14 @@ for kind in V2GRootCertificate MORootCertificate; do
     <<<"{\"certificateType\":\"${kind}\",\"certificate\":\"$(pem /tls/ca.pem)\"}"
 done
 
-call POST /pnc/settings/local-ca <<<"{}" >/dev/null
+call PUT /pnc/settings >/dev/null <<'SETTINGS'
+{
+  "hubjectBaseUrl": "http://provider:8110",
+  "hubjectTokenUrl": "http://provider:8110/token",
+  "hubjectClientId": "rig",
+  "hubjectClientSecret": "rig"
+}
+SETTINGS
 
 call POST /stations <<<"{\"stationId\":\"${station}\",\"ocppProtocol\":\"ocpp2.0.1\"}" >/dev/null
 row="$(call GET "/stations?search=${station}" </dev/null | value id)"

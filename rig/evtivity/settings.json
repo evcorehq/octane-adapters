@@ -5,9 +5,7 @@
     "ocpp.heartbeatInterval": 30,
     "ocpp.clockAlignedInterval": 0,
     "pnc.enabled": true,
-    "pnc.provider": "local",
-    "pnc.ocsp.allowedPrivateHosts": ["lab"],
-    "pnc.local.emaidCountry": "NL",
-    "pnc.local.emaidProviderId": "OCT"
+    "pnc.provider": "hubject",
+    "pnc.ocsp.allowedPrivateHosts": ["lab"]
   }
 }
