@@ -260,7 +260,8 @@ func TestRegisterStationDisconnecting(t *testing.T) {
 		listStations: stations(onboarded, protocol16),
 		patchStation: ok(stored),
 	})
-	csms.refusals[patchStation] = 2
+	calls := []string{postStation, listStations, patchStation, patchStation}
+	csms.refusals[patchStation]++
 
 	err := target.RegisterStation(t.Context(), stationID,
 		station(control.Version16, noProfile, nil))
@@ -268,8 +269,7 @@ func TestRegisterStationDisconnecting(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	csms.check(t, postStation, listStations,
-		patchStation, patchStation, patchStation)
+	csms.check(t, calls...)
 }
 
 func TestRegisterStationStaysConnected(t *testing.T) {
