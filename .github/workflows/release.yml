@@ -84,8 +84,10 @@ jobs:
         adapter:
           - citrineos-adapter
           - codetics-adapter
+          - dallmann-adapter
           - evtivity-adapter
           - lab
+          - ocppcs-adapter
           - opencpo-adapter
           - steve-adapter
     env:
