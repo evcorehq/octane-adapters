@@ -164,8 +164,6 @@ func (t *Target) SendCommand(
 	stationID, action string,
 	payload json.RawMessage,
 ) error {
-	path := stationPath(stationID) + "/ocpp/" + action
-
 	switch action {
 	case "ChangeConfiguration", "SetNetworkProfile", "SetVariables":
 		t.changed.Store(stationID, true)
@@ -178,20 +176,20 @@ func (t *Target) SendCommand(
 	default:
 	}
 
-	return t.command(ctx, stationID, action, path, payload)
+	return t.command(ctx, stationID, action,
+		func(ctx context.Context) error {
+			return t.sendAction(ctx, stationID, action, payload)
+		})
 }
 
-// command sends a request that makes the CSMS send action to the station. The
+// command runs a request that makes the CSMS send action to the station. The
 // CSMS answers after the station.
 func (t *Target) command(
 	ctx context.Context,
-	stationID, action, path string,
-	body any,
+	stationID, action string,
+	request func(ctx context.Context) error,
 ) error {
-	err := control.InBackground(ctx, commandWait,
-		func(ctx context.Context) error {
-			return t.send(ctx, http.MethodPost, path, body, nil)
-		},
+	err := control.InBackground(ctx, commandWait, request,
 		func(err error) { t.cfg.CommandDone(stationID, action, err) },
 	)
 	if err != nil {

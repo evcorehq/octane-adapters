@@ -125,7 +125,10 @@ func (t *Target) startPaid(
 	}
 
 	return t.command(ctx, stationID, "remote-start",
-		stationPath(stationID)+"/commands/remote-start", start)
+		func(ctx context.Context) error {
+			return t.send(ctx, http.MethodPost,
+				stationPath(stationID)+"/commands/remote-start", start, nil)
+		})
 }
 
 // The cost modes of a station.

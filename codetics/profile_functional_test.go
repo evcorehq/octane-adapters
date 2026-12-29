@@ -1,0 +1,112 @@
+//go:build !unit && !integration
+
+package codetics_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"slices"
+	"testing"
+
+	"github.com/evcorehq/octaneadapters/codetics"
+)
+
+const (
+	setAction    = "SetChargingProfile"
+	clearAction  = "ClearChargingProfile"
+	updateAction = "UpdateDynamicSchedule"
+
+	profilesURL = "POST " + stationURL + "/charging-profiles"
+	set21       = `{"evseId":1,"chargingProfile":{"id":7}}`
+	installed   = profilesURL + ` {"charging_profile":{"id":7},"evse_id":1}`
+	update21    = `{"chargingProfileId":7,"scheduleUpdate":{"limit":8}}`
+	updateURL   = profilesURL + "/7/dynamic-update"
+	updated     = updateURL + ` {"schedule_update":{"limit":8}}`
+	clearCustom = `{"chargingProfileId":7,"customData":{"vendorId":"x"}}`
+	noUpdateID  = `{"scheduleUpdate":{"limit":8}}`
+)
+
+// raw returns the request that sends a payload as it is.
+func raw(action, payload string) string {
+	return "POST " + stationURL + "/ocpp/" + action + " " + payload
+}
+
+// The CSMS keeps a charging profile only when its API for profiles sends it.
+func TestProfileCommands(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct{ action, payload, want string }{
+		"set": {setAction, set21, installed},
+		"set in OCPP 1.6": {
+			setAction, `{"connectorId":1,"csChargingProfiles":{"id":7}}`,
+			installed,
+		},
+		"clear an id": {
+			clearAction, `{"chargingProfileId":7}`,
+			profilesURL + `/clear {"profile_id":7}`,
+		},
+		"clear by criteria": {
+			clearAction, `{"chargingProfileCriteria":{"evseId":1,` +
+				`"chargingProfilePurpose":"TxProfile","stackLevel":2}}`,
+			profilesURL +
+				`/clear {"evse_id":1,"purpose":"TxProfile","stack_level":2}`,
+		},
+		"clear in OCPP 1.6": {
+			clearAction, `{"id":7,"connectorId":1}`,
+			profilesURL + `/clear {"profile_id":7,"evse_id":1}`,
+		},
+		"update": {updateAction, update21, updated},
+		"unknown member": {
+			clearAction, clearCustom, raw(clearAction, clearCustom),
+		},
+		"update without an id": {
+			updateAction, noUpdateID, raw(updateAction, noUpdateID),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			request{
+				func(target *codetics.Target) error {
+					return target.SendCommand(t.Context(), stationID,
+						test.action, json.RawMessage(test.payload))
+				},
+				[]string{test.want},
+			}.check(t)
+		})
+	}
+}
+
+// The API for profiles refuses some requests before it sends anything. The
+// operator can still send those.
+func TestProfileCommandsRefused(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		url, action, payload, first string
+		status                      int
+	}{
+		"conflict": {
+			profilesURL, setAction, set21, installed, http.StatusConflict,
+		},
+		"profile not known": {
+			updateURL, updateAction, update21, updated, http.StatusNotFound,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			csms := new(fakeCSMS)
+			csms.answers = map[string]int{test.url: test.status}
+
+			err := newTarget(t, csms, nil).SendCommand(t.Context(), stationID,
+				test.action, json.RawMessage(test.payload))
+
+			want := []string{test.first, raw(test.action, test.payload)}
+			if err != nil || !slices.Equal(csms.requests, want) {
+				t.Errorf("error %v, requests %q, want %q",
+					err, csms.requests, want)
+			}
+		})
+	}
+}

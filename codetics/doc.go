@@ -16,6 +16,9 @@
 //     PUT /api/v1/tariffs/{id} first.
 //   - Ask the CSMS to send a command: POST
 //     /api/v1/stations/{id}/ocpp/{action}, which takes the payload of the spec.
+//     SetChargingProfile, ClearChargingProfile and UpdateDynamicSchedule go to
+//     /api/v1/stations/{id}/charging-profiles first, because the CSMS keeps
+//     only the profiles that this address sends.
 //   - Limit the transaction: PUT /api/v1/transactions/{id}/limits for the
 //     running transaction, or PUT /api/v1/stations/{id}/transaction-limits for
 //     the next one.
