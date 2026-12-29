@@ -154,7 +154,7 @@ func (t *Target) call(
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Api-Key", t.cfg.APIKey)
 
-	got, err := send(t.cfg.HTTPClient, req)
+	got, err := send(t.api, req)
 	if err != nil {
 		return err
 	}

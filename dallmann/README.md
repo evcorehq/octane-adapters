@@ -41,8 +41,10 @@ OCPP.Core has no API for these steps, so they get
 - Security profiles 2 and 3. OCPP.Core does not store that a station must use
   TLS, and it knows a client certificate by its thumbprint only.
 - A password that is not text of 1 to 50 printable ASCII characters.
-- An id token with an account, with a slash, or with another status than
-  Accepted, Blocked, Expired and Invalid.
+- A station id or an id token with a slash, or that is "@". OCPP.Core uses "@"
+  for a new row.
+- An id token with an account, or with another status than Accepted, Blocked,
+  Expired and Invalid.
 - An expiry date that is not midnight UTC. OCPP.Core stores a day, and the tag
   is valid until the end of it in the time zone of the server. So run the server
   in UTC, as its image does.

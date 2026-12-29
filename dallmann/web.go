@@ -97,6 +97,27 @@ func (t *Target) find(
 	}
 }
 
+// checkRow returns an error for an id that has no page of its own.
+func checkRow(row string) error {
+	if strings.Contains(row, slash) || row == newRow {
+		return fmt.Errorf("%w: OCPP.Core takes no id with a slash, and none "+
+			"that is %q", control.ErrNotSupported, newRow)
+	}
+
+	return nil
+}
+
+// again does a step with the web pages once more when the session ended
+// between its requests. The second try signs in first.
+func again(step func() error) error {
+	err := step()
+	if errors.Is(err, errSignedOut) {
+		return step()
+	}
+
+	return err
+}
+
 // store creates the row, or replaces the one with the same id.
 func (t *Target) store(
 	ctx context.Context,
