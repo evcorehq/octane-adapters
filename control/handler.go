@@ -137,19 +137,7 @@ func (h *handler) registerStation(
 		return
 	}
 
-	if body.OCPPVersion == "" {
-		writeError(writer, http.StatusBadRequest, codeInvalidRequest,
-			"ocppVersion is required")
-
-		return
-	}
-
-	versions := []string{Version16, Version201, Version21}
-	if !slices.Contains(versions, body.OCPPVersion) {
-		writeError(writer, http.StatusNotImplemented, codeNotSupported,
-			fmt.Sprintf("ocppVersion %q: this adapter supports %s",
-				body.OCPPVersion, strings.Join(versions, ", ")))
-
+	if !checkVersion(writer, body.OCPPVersion) {
 		return
 	}
 
@@ -181,6 +169,26 @@ func (h *handler) registerStation(
 	//nolint:errchkjson,gosec // a string cannot fail; Octane needs the password
 	answer, _ := json.Marshal(passwordBody{Password: password})
 	writeBody(writer, http.StatusOK, answer)
+}
+
+// checkVersion checks the OCPP version of a station or of an id token. On
+// failure it writes the error answer and returns false.
+func checkVersion(writer http.ResponseWriter, version string) bool {
+	versions := []string{Version16, Version201, Version21}
+
+	switch {
+	case version == "":
+		writeError(writer, http.StatusBadRequest, codeInvalidRequest,
+			"ocppVersion is required")
+	case !slices.Contains(versions, version):
+		writeError(writer, http.StatusNotImplemented, codeNotSupported,
+			fmt.Sprintf("ocppVersion %q: this adapter supports %s",
+				version, strings.Join(versions, ", ")))
+	default:
+		return true
+	}
+
+	return false
 }
 
 // register registers the station, and returns the password that the CSMS made,

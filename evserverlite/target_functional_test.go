@@ -223,7 +223,12 @@ func idToken(t *testing.T, status, expiry string) control.IDToken {
 	t.Helper()
 
 	token := control.IDToken{
-		Status: status, ExpiryDate: nil, Type: "", GroupID: "", Account: nil,
+		OCPPVersion: control.Version16,
+		Status:      status,
+		ExpiryDate:  nil,
+		Type:        "",
+		GroupID:     "",
+		Account:     nil,
 	}
 
 	if expiry != "" {
@@ -411,8 +416,11 @@ func TestTarget_ProvisionIDToken_NotSupported(t *testing.T) {
 	t.Parallel()
 
 	typed, grouped := idToken(t, accepted, ""), idToken(t, accepted, "")
+	typed.OCPPVersion = control.Version201
 	typed.Type = "MacAddress"
 	grouped.GroupID = "a group"
+	newer := idToken(t, accepted, "")
+	newer.OCPPVersion, newer.Type = control.Version21, "ISO14443"
 
 	for name, test := range map[string]struct {
 		id    string
@@ -420,6 +428,7 @@ func TestTarget_ProvisionIDToken_NotSupported(t *testing.T) {
 	}{
 		"id":            {"TAG 1", idToken(t, accepted, "")},
 		"type":          {oneTag, typed},
+		"version":       {oneTag, newer},
 		"group":         {oneTag, grouped},
 		"past Accepted": {oneTag, idToken(t, accepted, longAgo)},
 		"valid Expired": {oneTag, idToken(t, expired, future)},

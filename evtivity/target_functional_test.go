@@ -194,9 +194,18 @@ func station(version string, profile int, password *string) control.Station {
 }
 
 func token(status, kind string) control.IDToken {
+	version := control.Version16
+	if kind != "" {
+		version = control.Version21
+	}
+
 	return control.IDToken{
-		Status: status, ExpiryDate: nil, Type: kind, GroupID: "",
-		Account: nil,
+		OCPPVersion: version,
+		Status:      status,
+		ExpiryDate:  nil,
+		Type:        kind,
+		GroupID:     "",
+		Account:     nil,
 	}
 }
 

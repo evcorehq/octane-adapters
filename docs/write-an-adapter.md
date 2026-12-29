@@ -171,7 +171,8 @@ CONTROL_LISTEN_ADDRESS=127.0.0.1:8100 CSMS_API_URL=http://localhost:8080 \
   go run ./cmd/mycsms-adapter
 
 curl -i -X PUT http://127.0.0.1:8100/v1/id-tokens/BLOCKED01 \
-  -H 'Content-Type: application/json' -d '{"status":"Blocked"}'
+  -H 'Content-Type: application/json' \
+  -d '{"ocppVersion":"1.6","status":"Blocked"}'
 ```
 
 You get `204`, or a JSON body that says what failed. Check in your CSMS that the
@@ -390,7 +391,7 @@ the first thing that the person checks:
 | | `SecurityProfile` 3, `SerialNumber`, `OrganizationName` | | | |
 | `SetBootNotification` | `Status`: Accepted, Pending, Rejected | | | |
 | | `Interval` | | | |
-| `ProvisionIDToken` | id, `Status` | | | |
+| `ProvisionIDToken` | id, `OCPPVersion`, `Status` | | | |
 | | `ExpiryDate` | | | |
 | | `Type` (OCPP 2.x), `GroupID`, `Account` (2.1) | | | |
 | `SendCommand` | the path for each action, in each OCPP version | | | |

@@ -82,7 +82,12 @@ func station(version string) control.Station {
 
 func idToken(status string) control.IDToken {
 	return control.IDToken{
-		Status: status, ExpiryDate: nil, Type: "", GroupID: "", Account: nil,
+		OCPPVersion: control.Version16,
+		Status:      status,
+		ExpiryDate:  nil,
+		Type:        "",
+		GroupID:     "",
+		Account:     nil,
 	}
 }
 
@@ -154,6 +159,8 @@ func TestTarget_ProvisionIDToken(t *testing.T) {
 	dated, grouped := idToken(accepted), idToken(accepted)
 	dated.ExpiryDate = &date
 	grouped.GroupID = "FAMILY"
+	newer := idToken(accepted)
+	newer.OCPPVersion, newer.Type = control.Version21, "ISO14443"
 	account := idToken(accepted)
 	account.Account = json.RawMessage(empty)
 
@@ -166,6 +173,7 @@ func TestTarget_ProvisionIDToken(t *testing.T) {
 		"date":    {control.ErrNotSupported, dated},
 		"group":   {control.ErrNotSupported, grouped},
 		"account": {control.ErrNotSupported, account},
+		"2.1":     {control.ErrNotSupported, newer},
 	} {
 		err = target.ProvisionIDToken(t.Context(), "AABBCC", test.token)
 		if !errors.Is(err, test.want) {

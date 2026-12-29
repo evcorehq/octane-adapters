@@ -104,7 +104,7 @@ func main() {
 
     step := httptest.NewRequestWithContext(
         context.Background(), http.MethodPut, "/v1/id-tokens/AABBCC",
-        strings.NewReader(`{"status":"Blocked"}`),
+        strings.NewReader(`{"ocppVersion":"1.6","status":"Blocked"}`),
     )
     step.Header.Set("Authorization", "Bearer a secret token")
 

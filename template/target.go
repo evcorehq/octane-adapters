@@ -106,7 +106,10 @@ func (t *Target) ProvisionIDToken(
 			control.ErrNotSupported)
 	}
 
-	body := map[string]string{"status": token.Status, "type": token.Type}
+	body := map[string]string{
+		"ocppVersion": token.OCPPVersion,
+		"status":      token.Status, "type": token.Type,
+	}
 	if token.ExpiryDate != nil {
 		body["expiryDate"] = token.ExpiryDate.String()
 	}

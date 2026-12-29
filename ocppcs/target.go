@@ -123,6 +123,11 @@ func (*Target) ProvisionIDToken(
 	_ string,
 	token control.IDToken,
 ) error {
+	if token.OCPPVersion == control.Version21 {
+		return fmt.Errorf("%w: OCPP CS has no OCPP 2.1",
+			control.ErrNotSupported)
+	}
+
 	if token.Status != accepted || token.ExpiryDate != nil ||
 		token.GroupID != "" || token.Account != nil {
 		return fmt.Errorf("%w: OCPP CS answers only Accepted for an id token, "+

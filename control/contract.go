@@ -70,8 +70,10 @@ type BootNotification struct {
 // IDToken is how the CSMS answers an Authorize for one id token
 // (OCPP 1.6 section 7.27, IdTagInfo; OCPP 2.x Part 2, IdTokenInfoType).
 type IDToken struct {
-	// Status is the authorization status the CSMS sends: one of the version
-	// of the token.
+	// OCPPVersion is the version whose rules the token follows: [Version16],
+	// [Version201] or [Version21].
+	OCPPVersion string
+	// Status is the authorization status the CSMS sends: one of OCPPVersion.
 	Status string
 	// ExpiryDate is when the token expires. It is nil when not set.
 	ExpiryDate *ocpp16types.DateTime

@@ -145,7 +145,8 @@ func TestProvisionIDTokenAccount(t *testing.T) {
 	target := newFakeTarget(nil)
 
 	got := serve(t, control.NewHandler(target, ""), http.MethodPut, pathToken,
-		`{"status":"Accepted","type":"Central","account":`+account+`}`)
+		`{"ocppVersion":"2.1","status":"Accepted","type":"Central",`+
+			`"account":`+account+`}`)
 	if got.code != http.StatusNoContent {
 		t.Fatalf(want204, got.code)
 	}

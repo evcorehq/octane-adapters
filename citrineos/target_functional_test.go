@@ -136,7 +136,12 @@ func accepted() control.BootNotification {
 
 func tokenInfo(status, group string) control.IDToken {
 	return control.IDToken{
-		Status: status, ExpiryDate: nil, Type: "", GroupID: group, Account: nil,
+		OCPPVersion: control.Version16,
+		Status:      status,
+		ExpiryDate:  nil,
+		Type:        "",
+		GroupID:     group,
+		Account:     nil,
 	}
 }
 
@@ -549,6 +554,7 @@ func TestProvisionTypedIDToken(t *testing.T) {
 
 	fake := newFake()
 	token := tokenInfo(statusAccepted, "")
+	token.OCPPVersion = control.Version201
 	token.Type = "ISO14443"
 
 	err := newTarget(t, fake).ProvisionIDToken(t.Context(), childTag, token)

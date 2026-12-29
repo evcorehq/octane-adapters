@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -25,11 +24,13 @@ const (
 	parentIDTag        = "PARENT"
 	pathStation        = "/v1/stations/" + stationID
 	pathBoot           = pathStation + "/boot-notification"
-	pathToken          = "/v1/id-tokens/" + idTag
+	pathIDs            = "/v1/id-tokens/"
+	pathToken          = pathIDs + idTag
 	pathCommands       = pathStation + "/commands/"
 	bodyStation        = `{"ocppVersion":"1.6"}`
 	bodyEmpty          = `{}`
 	bodyAccepted       = `{"status":"Accepted"}`
+	bodyIDTag          = `{"ocppVersion":"1.6","status":"Accepted"}`
 	codeInvalid        = "invalid_request"
 	codeNoSupport      = "not_supported"
 	headerAuth         = "Authorization"
@@ -123,8 +124,9 @@ func (f *fakeTarget) SendCommand(
 }
 
 type answer struct {
-	Error string `json:"error"`
-	code  int
+	Error   string `json:"error"`
+	Message string `json:"message"`
+	code    int
 }
 
 func serve(
@@ -331,8 +333,8 @@ func TestEscapedIDToken(t *testing.T) {
 	target := newFakeTarget(nil)
 	handler := control.NewHandler(target, "")
 
-	got := serve(t, handler, http.MethodPut, "/v1/id-tokens/a%2Fb",
-		bodyAccepted)
+	got := serve(t, handler, http.MethodPut, pathIDs+"a%2Fb",
+		bodyIDTag)
 	if got.code != http.StatusNoContent ||
 		target.calls[firstCall].idTag != "a/b" {
 		t.Fatalf("status = %d, calls = %+v; want 204 and a/b",
@@ -373,7 +375,8 @@ func TestProvisionIDToken(t *testing.T) {
 	handler := control.NewHandler(target, "")
 
 	got := serve(t, handler, http.MethodPut, pathToken,
-		`{"status":"Blocked","expiryDate":"2030-01-02T03:04:05Z",`+
+		`{"ocppVersion":"1.6","status":"Blocked",`+
+			`"expiryDate":"2030-01-02T03:04:05Z",`+
 			`"parentIdTag":"`+parentIDTag+jsonEnd)
 	if got.code != http.StatusNoContent {
 		t.Fatalf(want204, got.code)
@@ -381,7 +384,7 @@ func TestProvisionIDToken(t *testing.T) {
 
 	checkFullToken(t, target.calls[firstCall])
 
-	got = serve(t, handler, http.MethodPut, pathToken, bodyAccepted)
+	got = serve(t, handler, http.MethodPut, pathToken, bodyIDTag)
 
 	second := *target.calls[secondCall].token
 	if got.code != http.StatusNoContent || second.ExpiryDate != nil ||
@@ -402,61 +405,6 @@ func checkFullToken(t *testing.T, got call) {
 	if got.token.ExpiryDate == nil || got.token.Type != "" ||
 		got.token.GroupID != parentIDTag {
 		t.Fatalf("token = %+v, want expiry date and parent", got.token)
-	}
-}
-
-// An id token with a type follows the rules of OCPP 2.x: a longer identifier
-// than in OCPP 1.6, the statuses of these versions, and a group.
-func TestProvisionTypedIDToken(t *testing.T) {
-	t.Parallel()
-
-	const (
-		uuid = "0f8fad5b-d9cb-469f-a165-70867728950e"
-		body = `{"status":"NoCredit","type":"ISO14443","groupId":"` + uuid +
-			jsonEnd
-	)
-
-	target := newFakeTarget(nil)
-
-	got := serve(t, control.NewHandler(target, ""), http.MethodPut,
-		"/v1/id-tokens/"+uuid, body)
-	if got.code != http.StatusNoContent {
-		t.Fatalf(want204, got.code)
-	}
-
-	want := control.IDToken{
-		Status: "NoCredit", ExpiryDate: nil, Type: "ISO14443", GroupID: uuid,
-		Account: nil,
-	}
-
-	sent := target.calls[firstCall]
-	if sent.idTag != uuid || !reflect.DeepEqual(*sent.token, want) {
-		t.Fatalf("call = %s %+v, want %s %+v",
-			sent.idTag, *sent.token, uuid, want)
-	}
-}
-
-func TestProvisionTypedIDTokenInvalid(t *testing.T) {
-	t.Parallel()
-
-	for _, body := range []string{
-		`{"status":"Accepted","type":"a type of 21 letters."}`,
-		`{"status":"Maybe","type":"Central"}`,
-		`{"status":"ConcurrentTx","type":"Central"}`,
-		`{"status":"Accepted","type":"Central","groupId":"a group"}`,
-		`{"status":"Accepted","type":"Central","parentIdTag":"P"}`,
-		`{"status":"Accepted","groupId":"G"}`,
-		`{"status":"NoCredit"}`,
-		`{"status":"Accepted","account":{"currency":"EUR"}}`,
-		`{"status":"Accepted","type":"Central","account":"EUR"}`,
-	} {
-		target := newFakeTarget(nil)
-
-		got := serve(t, control.NewHandler(target, ""), http.MethodPut,
-			pathToken, body)
-		if got.code != http.StatusBadRequest || len(target.calls) != noCalls {
-			t.Errorf("%s: status = %d, want 400", body, got.code)
-		}
 	}
 }
 
@@ -533,30 +481,36 @@ func invalidTokenCases() []invalidCase {
 
 	return []invalidCase{
 		{
-			"id tag too long", http.MethodPut, "/v1/id-tokens/" + tooLong,
-			bodyAccepted, http.StatusBadRequest, codeInvalid,
+			"id tag too long", http.MethodPut, pathIDs + tooLong,
+			bodyIDTag, http.StatusBadRequest, codeInvalid,
 		},
 		{
 			"token body", http.MethodPut, pathToken, `nope`,
 			http.StatusBadRequest, codeInvalid,
 		},
 		{
-			"token status", http.MethodPut, pathToken, `{"status":"Fine"}`,
-			http.StatusBadRequest, codeInvalid,
+			"token status",
+			http.MethodPut,
+			pathToken,
+			`{"ocppVersion":"1.6","status":"Fine"}`,
+			http.StatusBadRequest,
+			codeInvalid,
 		},
 		{
 			"empty token type", http.MethodPut, pathToken,
-			`{"status":"NoCredit","type":""}`,
+			`{"ocppVersion":"2.1","status":"NoCredit","type":""}`,
 			http.StatusBadRequest, codeInvalid,
 		},
 		{
 			"token expiry", http.MethodPut, pathToken,
-			`{"status":"Accepted","expiryDate":"tomorrow"}`,
+			`{"ocppVersion":"1.6","status":"Accepted",` +
+				`"expiryDate":"tomorrow"}`,
 			http.StatusBadRequest, codeInvalid,
 		},
 		{
 			"token parent", http.MethodPut, pathToken,
-			`{"status":"Accepted","parentIdTag":"` + tooLong + jsonEnd,
+			`{"ocppVersion":"1.6","status":"Accepted",` +
+				`"parentIdTag":"` + tooLong + jsonEnd,
 			http.StatusBadRequest, codeInvalid,
 		},
 	}

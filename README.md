@@ -167,7 +167,8 @@ modules:
 | Module | Why |
 | --- | --- |
 | [github.com/evcorehq/ocpp16types](https://pkg.go.dev/github.com/evcorehq/ocpp16types) | The OCPP 1.6 types: the SDK checks every value against the spec with them |
-| [github.com/evcorehq/ocpp21types](https://pkg.go.dev/github.com/evcorehq/ocpp21types) | The OCPP 2.1 types: the same check for an id token of OCPP 2.x |
+| [github.com/evcorehq/ocpp201types](https://pkg.go.dev/github.com/evcorehq/ocpp201types) | The OCPP 2.0.1 types: the same check for an id token of OCPP 2.0.1 |
+| [github.com/evcorehq/ocpp21types](https://pkg.go.dev/github.com/evcorehq/ocpp21types) | The OCPP 2.1 types: the same check for an id token of OCPP 2.1 |
 | [golang.org/x/crypto](https://pkg.go.dev/golang.org/x/crypto/ocsp) | The OCSP responder of the lab: the standard library has none |
 
 ## Documentation

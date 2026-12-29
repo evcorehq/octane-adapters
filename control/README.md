@@ -35,13 +35,15 @@ own server. The contract has these operations:
 
 A station speaks OCPP 1.6, OCPP 2.0.1 or OCPP 2.1: ocppVersion in the request
 that registers it says which. The handler checks every request against the OCPP
-rules before it calls the [Target], with the types of
-github.com/evcorehq/ocpp16types and github.com/evcorehq/ocpp21types. An id token
-with a type is one of OCPP 2.x; one without is of OCPP 1.6. An error answer has
-the JSON body {"error": "\<code>", "message": "\<text>"}. A [Target] reports why
-it failed with the sentinel errors of this package: [ErrUnknownStation],
-[ErrNotSupported], [ErrCSMSRefused] and [ErrCSMSUnavailable]. A request body
-with a field the contract does not define gets 400 invalid_request.
+rules before it calls the [Target]. An id token also names its ocppVersion
+(Octane ADR 0049), and the handler checks it with the types of that version:
+github.com/evcorehq/ocpp16types, github.com/evcorehq/ocpp201types or
+github.com/evcorehq/ocpp21types. So an id token of 37 characters is valid in
+OCPP 2.1 and not in OCPP 2.0.1. An error answer has the JSON body {"error":
+"\<code>", "message": "\<text>"}. A [Target] reports why it failed with the
+sentinel errors of this package: [ErrUnknownStation], [ErrNotSupported],
+[ErrCSMSRefused] and [ErrCSMSUnavailable]. A request body with a field the
+contract does not define gets 400 invalid_request.
 
 ## Example
 
@@ -89,7 +91,7 @@ func main() {
             strings.NewReader(`{"type":"Soft"}`)),
         httptest.NewRequestWithContext(ctx, http.MethodPut,
             "/v1/id-tokens/AABBCC",
-            strings.NewReader(`{"status":"Accepted"}`)),
+            strings.NewReader(`{"ocppVersion":"1.6","status":"Accepted"}`)),
     } {
         answer := httptest.NewRecorder()
         handler.ServeHTTP(answer, req)

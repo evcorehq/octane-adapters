@@ -42,7 +42,8 @@ func ExampleNew() {
 	request := httptest.NewRequestWithContext(
 		context.Background(), http.MethodPut,
 		"/v1/id-tokens/AABBCC",
-		strings.NewReader(`{"status":"Accepted","parentIdTag":"FAMILY"}`),
+		strings.NewReader(
+			`{"ocppVersion":"1.6","status":"Accepted","parentIdTag":"FAMILY"}`),
 	)
 	request.Header.Set("Authorization", "Bearer a secret token")
 

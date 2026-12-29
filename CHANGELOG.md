@@ -10,6 +10,13 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- **Breaking:** an id token names its OCPP version, and the control contract checks
+  it by the rules of that version (Octane ADR 0049). The body of
+  `PUT /v1/id-tokens/{idTag}` has the required member `ocppVersion`, and
+  `control.IDToken` the field `OCPPVersion`. Before, a token of OCPP 2.0.1 was
+  checked by the rules of OCPP 2.1. So `control` accepted a token of 255
+  characters or of type `VIN`, which OCPP 2.0.1 does not allow. It needs an
+  Octane that sends the version.
 - The rig uses an Octane whose stations report the charging profiles that they
   accepted. CitrineOS now passes `chargingprofile_resume_powerfailure`, and its
   Octane Score is 794.

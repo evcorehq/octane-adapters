@@ -40,7 +40,7 @@ func Example() {
 			strings.NewReader(`{"type":"Soft"}`)),
 		httptest.NewRequestWithContext(ctx, http.MethodPut,
 			"/v1/id-tokens/AABBCC",
-			strings.NewReader(`{"status":"Accepted"}`)),
+			strings.NewReader(`{"ocppVersion":"1.6","status":"Accepted"}`)),
 	} {
 		answer := httptest.NewRecorder()
 		handler.ServeHTTP(answer, req)

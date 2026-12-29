@@ -75,6 +75,9 @@ func checkToken(tag string, token control.IDToken, now time.Time) error {
 	group := token.GroupID
 
 	switch {
+	case token.OCPPVersion == control.Version21:
+		return fmt.Errorf("%w: the server has no OCPP 2.1",
+			control.ErrNotSupported)
 	case !tokenID.MatchString(tag), group != "" && !tokenID.MatchString(group):
 		return fmt.Errorf("%w: the server takes 1 to 20 letters, digits, "+
 			"hyphens and underscores for an id token", control.ErrNotSupported)

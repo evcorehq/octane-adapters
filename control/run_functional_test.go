@@ -128,7 +128,7 @@ func oldRequests() []driverRequest {
 	return []driverRequest{
 		request(http.MethodPut, pathStation, bodyStation),
 		request(http.MethodPut, pathBoot, bodyAccepted),
-		request(http.MethodPut, pathToken, bodyAccepted),
+		request(http.MethodPut, pathToken, bodyIDTag),
 		request(http.MethodPost, pathCommands+actionResetTo, bodyScan),
 	}
 }

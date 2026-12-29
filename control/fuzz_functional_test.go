@@ -15,9 +15,14 @@ func FuzzHandler(f *testing.F) {
 	for _, seed := range []string{
 		bodyStation, bodyAccepted, object, bodyScan, `{"provide":true}`,
 		`{"ocppVersion":"2.1","securityProfile":4}`,
-		`{"status":"Accepted","type":"Central","groupId":"G","account":{}}`,
-		`{"status":"Accepted","expiryDate":"2026-01-01T00:00:00Z"}`,
-		`{"status":"ConcurrentTx"}`, `{} {}`, `null`, `[]`, ``,
+		bodyIDTag,
+		`{"ocppVersion":"2.0.1","status":"Accepted","type":"VIN"}`,
+		`{"ocppVersion":"2.1","status":"Accepted","type":"Central",` +
+			`"groupId":"G","account":{}}`,
+		`{"ocppVersion":"1.6","status":"Accepted",` +
+			`"expiryDate":"2026-01-01T00:00:00Z"}`,
+		`{"ocppVersion":"2.0.1","status":"ConcurrentTx","type":"Central"}`,
+		`{} {}`, `null`, `[]`, ``,
 	} {
 		f.Add(seed)
 	}

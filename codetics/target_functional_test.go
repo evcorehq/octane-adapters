@@ -127,9 +127,15 @@ func station(version string, profile int, password *string) control.Station {
 
 func token(status, account string) control.IDToken {
 	result := control.IDToken{
-		Status: status, ExpiryDate: nil, Type: "", GroupID: "", Account: nil,
+		OCPPVersion: control.Version16,
+		Status:      status,
+		ExpiryDate:  nil,
+		Type:        "",
+		GroupID:     "",
+		Account:     nil,
 	}
 	if account != "" {
+		result.OCPPVersion = control.Version21
 		result.Type = "ISO14443"
 		result.Account = json.RawMessage(account)
 	}
