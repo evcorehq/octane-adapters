@@ -89,6 +89,7 @@ jobs:
           - homeassistant-adapter
           - iobroker-adapter
           - lab
+          - nanocsms-adapter
           - ocppcs-adapter
           - ocppmanager-adapter
           - opencpo-adapter
