@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -43,6 +44,8 @@ const (
 	fieldStatus        = "status"
 	exchangeBoot       = 1
 	oneRequest         = 1
+	holdUpdate         = 200 * time.Millisecond
+	protocol16         = "ocpp1.6"
 )
 
 // fixedNow is 2026-12-20T17:00:00Z.
@@ -232,8 +235,95 @@ func TestStationVersionAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := fake.last().object()[protocolField]; got != "ocpp1.6" {
+	if got := fake.last().object()[protocolField]; got != protocol16 {
 		t.Errorf("protocol = %v, want ocpp1.6", got)
+	}
+}
+
+// holdFirstUpdate closes updating when the first update of a station arrives.
+// Its answer comes after second is closed, or after a moment when the one who
+// closes it waits for this update.
+func (f *fakeCitrine) holdFirstUpdate(updating, second chan struct{}) {
+	held := false
+
+	f.graphQL = func(req graphQLRequest) string {
+		if held ||
+			!strings.Contains(req.Query, "update_ChargingStations_by_pk") {
+			return f.defaultGraphQL(req)
+		}
+
+		held = true
+
+		close(updating)
+		f.mu.Unlock()
+
+		select {
+		case <-second:
+		case <-time.After(holdUpdate):
+		}
+
+		f.mu.Lock()
+
+		return f.defaultGraphQL(req)
+	}
+}
+
+// registerTwice registers the station with OCPP 2.0.1, and with OCPP 1.6 while
+// CitrineOS handles the first registration.
+func registerTwice(
+	t *testing.T,
+	fake *fakeCitrine,
+	target *citrineos.Target,
+) {
+	t.Helper()
+
+	updating, second := make(chan struct{}), make(chan struct{})
+	fake.holdFirstUpdate(updating, second)
+
+	var first sync.WaitGroup
+
+	first.Go(func() {
+		err := target.RegisterStation(
+			t.Context(), stationID, registration201(profileNone, nil))
+		if err != nil {
+			t.Error(err)
+		}
+	})
+
+	<-updating
+
+	err := target.RegisterStation(t.Context(), stationID, noPassword())
+	if err != nil {
+		t.Error(err)
+	}
+
+	close(second)
+	first.Wait()
+}
+
+// Two registrations of one station at the same time leave the version that
+// CitrineOS has, and not another one, for the commands.
+func TestStationVersionConcurrent(t *testing.T) {
+	t.Parallel()
+
+	fake := newFake()
+	fake.restBody = successBody
+	fake.stations[stationID] = firstRowID
+	target := newTarget(t, fake)
+	registerTwice(t, fake, target)
+
+	if got := fake.last().object()[protocolField]; got != protocol16 {
+		t.Errorf("protocol = %v, want ocpp1.6", got)
+	}
+
+	err := target.SendCommand(t.Context(), stationID, "Reset",
+		json.RawMessage(`{"type":"Soft"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := fake.last().line; !strings.Contains(got, "/ocpp/1.6/") {
+		t.Errorf("request = %s, want one of OCPP 1.6", got)
 	}
 }
 
@@ -260,7 +350,7 @@ func checkStationInsert(t *testing.T, insert exchange) {
 	t.Helper()
 
 	object := insert.object()
-	if object[protocolField] != "ocpp1.6" ||
+	if object[protocolField] != protocol16 ||
 		object["tenantId"] != float64(tenantID) ||
 		object["createdAt"] != "2026-12-20T17:00:00Z" {
 		t.Fatalf("object = %v", object)

@@ -102,6 +102,9 @@ type Target struct {
 	// versions holds the OCPP version of each station that speaks another
 	// one than OCPP 1.6.
 	versions map[string]string
+	// registering holds a lock for each station, so that the version here is
+	// the one that CitrineOS stored last.
+	registering map[string]*sync.Mutex
 	// last is the id token that was provisioned last.
 	last string
 }
@@ -142,6 +145,7 @@ func New(cfg Config) (*Target, error) {
 		mu:          sync.Mutex{},
 		token:       "",
 		versions:    map[string]string{},
+		registering: map[string]*sync.Mutex{},
 		last:        "",
 	}, nil
 }
@@ -182,12 +186,10 @@ func (t *Target) RegisterStation(
 	stationID string,
 	station control.Station,
 ) error {
-	err := t.ensureStation(ctx, stationID, station.OCPPVersion)
+	err := t.storeVersion(ctx, stationID, station.OCPPVersion)
 	if err != nil {
 		return err
 	}
-
-	t.setVersion(stationID, station.OCPPVersion)
 
 	if station.SecurityProfile != noProfile {
 		err = t.ensureConnector(ctx, stationID)
@@ -362,6 +364,42 @@ func (t *Target) SendCommand(
 	}
 
 	return err
+}
+
+// storeVersion stores the station with its OCPP version in CitrineOS, and
+// remembers the version. It does so for one registration of a station at a
+// time.
+func (t *Target) storeVersion(
+	ctx context.Context,
+	stationID, version string,
+) error {
+	lock := t.registration(stationID)
+
+	lock.Lock()
+	defer lock.Unlock()
+
+	err := t.ensureStation(ctx, stationID, version)
+	if err != nil {
+		return err
+	}
+
+	t.setVersion(stationID, version)
+
+	return nil
+}
+
+// registration returns the lock for the registrations of the station.
+func (t *Target) registration(stationID string) *sync.Mutex {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	lock, known := t.registering[stationID]
+	if !known {
+		lock = new(sync.Mutex)
+		t.registering[stationID] = lock
+	}
+
+	return lock
 }
 
 // setVersion remembers the OCPP version of the station.

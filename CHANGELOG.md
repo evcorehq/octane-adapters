@@ -33,6 +33,8 @@ with the section names of Conventional Changelog. The project follows
     the password variable.
   - CitrineOS: unknown fields of a payment.
   - The template: the serial number and the organization of a station.
+- The CitrineOS adapter handles one registration of a station at a time, so that
+  its commands use the OCPP version that CitrineOS has.
 - The Codetics adapter sends a ClearChargingProfile as it is when the API for
   profiles can't say the same. It does not send a charging profile a second time
   after an answer 401 or 5xx.
