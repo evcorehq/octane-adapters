@@ -15,15 +15,10 @@
 //     for another CSMS. Copy it, and follow docs/write-an-adapter.md.
 //   - [github.com/evcorehq/octaneadapters/citrineos],
 //     [github.com/evcorehq/octaneadapters/codetics],
-//     [github.com/evcorehq/octaneadapters/dallmann],
 //     [github.com/evcorehq/octaneadapters/evtivity],
-//     [github.com/evcorehq/octaneadapters/homeassistant],
-//     [github.com/evcorehq/octaneadapters/iobroker],
 //     [github.com/evcorehq/octaneadapters/nanocsms],
 //     [github.com/evcorehq/octaneadapters/ocppcs],
-//     [github.com/evcorehq/octaneadapters/ocppmanager],
-//     [github.com/evcorehq/octaneadapters/opencpo],
-//     [github.com/evcorehq/octaneadapters/savekar] and
+//     [github.com/evcorehq/octaneadapters/opencpo] and
 //     [github.com/evcorehq/octaneadapters/steve] are the adapters. Each has a
 //     program in cmd, such as cmd/steve-adapter.
 //   - [github.com/evcorehq/octaneadapters/lab] plays the other parties that
