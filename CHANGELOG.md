@@ -8,6 +8,13 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Features
+
+- An adapter for
+  [ioBroker.ocpp](https://github.com/iobroker-community-adapters/ioBroker.ocpp),
+  for OCPP 1.6: the package `iobroker`, the program `cmd/iobroker-adapter` and
+  `rig/iobroker`. It sends the commands that ioBroker.ocpp has a state for.
+
 ### Documentation
 
 - The README and the guide link the OpenAPI file of the control contract at its

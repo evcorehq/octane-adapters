@@ -86,6 +86,7 @@ jobs:
           - codetics-adapter
           - evtivity-adapter
           - lab
+          - iobroker-adapter
           - steve-adapter
     env:
       IMAGE: ghcr.io/evcorehq/octane-adapters/${{ matrix.adapter }}

@@ -1,0 +1,69 @@
+# ioBroker with ioBroker.ocpp and its control adapter, for Octane.
+#
+# ioBroker.ocpp is a package for ioBroker, so Docker adds it here to the official
+# image of ioBroker, with ioBroker.simple-api for the REST API. The versions are
+# pinned. Nothing of ioBroker is copied into this repository or changed. All
+# three are under the MIT License.
+#
+# Test credentials only. Never put real credentials in this file.
+#
+# Ports on the host:
+#   8087  REST API (the control adapter calls it)
+#   9220  OCPP-J WebSocket for OCPP 1.6, security profile 0
+#   8100  control adapter (Octane control contract, version 1)
+#
+# ioBroker.ocpp can ask for a password and use TLS, but with one setting for all
+# stations. The rig does not turn them on, so Octane skips the stories of security
+# profiles 1, 2 and 3.
+#
+# `rig/run.sh iobroker` starts it and runs stories.
+
+name: rig-iobroker
+
+services:
+  iobroker:
+    build:
+      dockerfile_inline: |
+        FROM buanet/iobroker:v12.0.0
+        WORKDIR /opt/iobroker
+        USER iobroker
+        RUN rm -f .fresh_install && \
+            iob setup first && \
+            npm install --omit=dev iobroker.ocpp@1.1.0 iobroker.simple-api@4.0.5 && \
+            iob add ocpp 0 --enabled --port 9220 && \
+            iob add simple-api 0 --enabled --port 8087
+        ENTRYPOINT []
+        # The instances belong to the host name of the build until "iob host this".
+        CMD ["sh", "-c", "iob host this && exec node node_modules/iobroker.js-controller/controller.js"]
+    hostname: iobroker
+    ports:
+      - "8087:8087"
+      - "9220:9220"
+    healthcheck:
+      # The REST API answers, and ioBroker.ocpp listens.
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch("http://localhost:8087/get/ocpp.0.info.connection")
+          .then((r) => { if (!r.ok) process.exit(1);
+          require("net").connect(9220, "localhost", () => process.exit(0))
+          .on("error", () => process.exit(1)); },
+          () => process.exit(1))
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+  control-adapter:
+    build:
+      context: ../..
+      args:
+        ADAPTER: iobroker-adapter
+    environment:
+      IOBROKER_URL: http://iobroker:8087
+    ports:
+      - "8100:8100"
+    depends_on:
+      iobroker:
+        condition: service_healthy
