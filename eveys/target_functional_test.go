@@ -467,7 +467,8 @@ func TestTarget_SendCommand_Password(t *testing.T) {
 	t.Parallel()
 
 	for status, want := range map[string]int{
-		"Accepted": oneCall + oneCall, "Rejected": oneCall,
+		"Accepted": oneCall + oneCall, "RebootRequired": oneCall + oneCall,
+		"Rejected": oneCall,
 	} {
 		var got []string
 
