@@ -32,6 +32,12 @@ with the section names of Conventional Changelog. The project follows
   `rig/ocppcs`. It sends each command that OCPP CS knows. OCPP CS accepts every
   station and every id token, so stories that need another answer are skipped.
 
+### Bug Fixes
+
+- The adapter for EVtivity waits until EVtivity notices that a station
+  disconnected, before it gives the station a lower security profile. EVtivity
+  refused that step sometimes, and all later stories of the run failed.
+
 ### Documentation
 
 - The README and the guide link the OpenAPI file of the control contract at its

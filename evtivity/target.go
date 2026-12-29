@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/evcorehq/octaneadapters/control"
 )
@@ -85,7 +86,9 @@ type station struct {
 
 // RegisterStation makes the station known and accepted, with its security
 // profile and its password. EVtivity changes the OCPP version of a known
-// station by itself, when the station connects with another one.
+// station by itself, when the station connects with another one. It gives a
+// connected station no lower profile, so RegisterStation waits up to 10 seconds
+// until EVtivity notices that the station disconnected.
 func (t *Target) RegisterStation(
 	ctx context.Context,
 	stationID string,
@@ -120,13 +123,55 @@ func (t *Target) RegisterStation(
 		return err
 	}
 
-	_, err = t.call(ctx, http.MethodPatch,
-		stationPath(row), security, nil)
+	err = t.setSecurity(ctx, row, security)
 	if err != nil {
 		return fmt.Errorf("set the security of the station: %w", err)
 	}
 
 	return nil
+}
+
+const (
+	// disconnectWait is how long setSecurity waits until EVtivity notices that
+	// a station closed its connection.
+	disconnectWait = 10 * time.Second
+	// disconnectPoll is the time between two requests meanwhile.
+	disconnectPoll = 200 * time.Millisecond
+)
+
+// setSecurity sets the security profile and the password of the station.
+// EVtivity gives a connected station no lower profile, and notices only after a
+// moment that a station disconnected. So setSecurity asks again until then.
+func (t *Target) setSecurity(
+	ctx context.Context,
+	row station,
+	security map[string]any,
+) error {
+	_, err := t.call(ctx, http.MethodPatch, stationPath(row), security, nil)
+
+	ctx, cancel := context.WithTimeout(ctx, disconnectWait)
+	defer cancel()
+
+	for hasCode(err, codeDowngrade) {
+		refused := err
+
+		pause(ctx, disconnectPoll)
+
+		_, err = t.call(ctx, http.MethodPatch, stationPath(row), security, nil)
+		if err != nil && ctx.Err() != nil {
+			return refused
+		}
+	}
+
+	return err
+}
+
+// pause waits for the duration, or until the context ends.
+func pause(ctx context.Context, duration time.Duration) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(duration):
+	}
 }
 
 // securityFields are the members of a station that set its security.
