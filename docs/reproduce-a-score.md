@@ -139,8 +139,8 @@ Measured on 2026-12-29 with the setup above. Five things differ from a run of
   that for each CSMS and runs a few stories, which pass.
 - Some versions of a CSMS ran again after a last fix of the setup, and the others
   did not.
-- CitrineOS ran with Octane from the branch that became commit `9d56364`. The
-  other CSMSs ran with the older commit `47ddc18`, whose stations do not report
+- CitrineOS ran with Octane from the branch that became commit `826eb5f`. The
+  other CSMSs ran with the older commit `cfe07eb`, whose stations do not report
   their charging profiles by themselves. Codetics OCPP, EVtivity, EV Supervision
   Lite, SteVe and Eveys ran once more with the new one, and lost no other story.
 - The story `transaction_remotestop_rejected` changed after these runs, so only
