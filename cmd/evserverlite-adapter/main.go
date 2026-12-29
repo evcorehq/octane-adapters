@@ -37,7 +37,10 @@ const (
 	defaultURL     = "http://ev-server:8080" //nolint:revive // test network
 	defaultTenant  = "codetics"
 	requestTimeout = 30 * time.Second
-	exitFailure    = 1
+	// idleTimeout is shorter than the 60 seconds after which the server closes
+	// an idle connection. A request on a closed connection fails with EOF.
+	idleTimeout = 30 * time.Second
+	exitFailure = 1
 )
 
 func main() {
@@ -67,6 +70,11 @@ func run(
 	target, err := evserverlite.New(evserverlite.Config{
 		HTTPClient: &http.Client{ //nolint:exhaustruct_v5 // defaults are wanted
 			Timeout: requestTimeout,
+			//nolint:exhaustruct_v5 // defaults are wanted
+			Transport: &http.Transport{
+				Proxy:           http.ProxyFromEnvironment,
+				IdleConnTimeout: idleTimeout,
+			},
 		},
 		URL:      cmp.Or(getenv("EVSERVERLITE_URL"), defaultURL),
 		Tenant:   cmp.Or(getenv("EVSERVERLITE_TENANT"), defaultTenant),
