@@ -8,6 +8,8 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+## [v0.5.0] - 2026-12-29
+
 ### Features
 
 - An adapter for the gateway of [Eveys](https://github.com/eveys-mobility/OCPP),
