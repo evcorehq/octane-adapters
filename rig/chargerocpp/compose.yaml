@@ -1,0 +1,50 @@
+# The CSMS of Charger-OCPP with its control adapter, for Octane.
+#
+# Charger-OCPP publishes no image, so Docker builds the CSMS here from a pinned
+# commit. Nothing of it is copied into this repository or changed. It is under
+# the GNU General Public License v3.0.
+#
+# Ports on the host:
+#   9100  web pages and API (the control adapter calls it)
+#   9110  OCPP-J WebSocket for OCPP 1.6, security profile 0
+#   8100  control adapter (Octane control contract, version 1)
+#
+# The CSMS accepts each station. Octane skips the stories with a password or a
+# certificate, and the ones with a command that the CSMS does not have.
+#
+# `rig/run.sh chargerocpp` starts it and runs stories.
+
+name: rig-chargerocpp
+
+services:
+  charger-ocpp:
+    build:
+      context: https://github.com/Cyb0rg42/Charger-OCPP.git#97049cf71d511307c8701f5e8d3b0492a9c9ea29:CSMS
+    # The settings of the example in the image: the ports, and an empty
+    # database.
+    command: ["--config", "config_instance1.yaml"]
+    ports:
+      - "9100:9100"
+      - "9110:9110"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request as r; r.urlopen("http://127.0.0.1:9100/api/rfids")
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  control-adapter:
+    build:
+      context: ../..
+      args:
+        ADAPTER: chargerocpp-adapter
+    environment:
+      CHARGEROCPP_URL: http://charger-ocpp:9100
+    ports:
+      - "8100:8100"
+    depends_on:
+      charger-ocpp:
+        condition: service_healthy

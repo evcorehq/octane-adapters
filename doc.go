@@ -14,6 +14,7 @@
 //   - [github.com/evcorehq/octaneadapters/template] is the start of an adapter
 //     for another CSMS. Copy it, and follow docs/write-an-adapter.md.
 //   - [github.com/evcorehq/octaneadapters/citrineos],
+//     [github.com/evcorehq/octaneadapters/chargerocpp],
 //     [github.com/evcorehq/octaneadapters/codetics],
 //     [github.com/evcorehq/octaneadapters/dallmann],
 //     [github.com/evcorehq/octaneadapters/evtivity],

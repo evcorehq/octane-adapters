@@ -83,6 +83,7 @@ jobs:
       matrix:
         adapter:
           - citrineos-adapter
+          - chargerocpp-adapter
           - codetics-adapter
           - dallmann-adapter
           - evtivity-adapter

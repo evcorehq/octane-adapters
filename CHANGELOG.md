@@ -10,6 +10,10 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- An adapter for the CSMS of
+  [Charger-OCPP](https://github.com/Cyb0rg42/Charger-OCPP), for OCPP 1.6: the
+  package `chargerocpp`, the program `cmd/chargerocpp-adapter` and
+  `rig/chargerocpp`. It stores id tokens as RFID cards and sends nine commands.
 - An adapter for [OCPP Manager](https://github.com/davbauer/ocpp-manager), for
   OCPP 1.6: the package `ocppmanager`, the program `cmd/ocppmanager-adapter` and
   `rig/ocppmanager`. It registers stations and id tokens, sets the
