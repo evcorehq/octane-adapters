@@ -385,6 +385,14 @@ func (t *Target) version(stationID string) string {
 	return version
 }
 
+// registeredAs reports whether this Target registered the station with version.
+func (t *Target) registeredAs(stationID, version string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	return t.versions[stationID] == version
+}
+
 // authorizationColumns returns the columns that provisioning sets on an
 // existing authorization.
 func (t *Target) authorizationColumns(
@@ -517,7 +525,7 @@ func (t *Target) groupRowID(
 }
 
 // ensureStation inserts the station unless CitrineOS knows it. It sets the
-// protocol of a known one when the version is not the one it had.
+// protocol of a known one, unless this Target has set the same one before.
 func (t *Target) ensureStation(
 	ctx context.Context,
 	stationID, version string,
@@ -530,7 +538,7 @@ func (t *Target) ensureStation(
 	now := t.timestamp()
 
 	if rowID != noID {
-		if version == t.version(stationID) {
+		if t.registeredAs(stationID, version) {
 			return nil
 		}
 
@@ -668,7 +676,7 @@ type confirmation struct {
 	Success bool `json:"success"`
 }
 
-// checkConfirmations fails unless every confirmation in answer is a
+// checkConfirmations fails unless answer has a confirmation, and every one is a
 // success.
 func checkConfirmations(path string, answer []byte) error {
 	var confirmations []confirmation
@@ -679,11 +687,12 @@ func checkConfirmations(path string, answer []byte) error {
 			control.ErrCSMSRefused, path, err)
 	}
 
-	for _, item := range confirmations {
-		if !item.Success {
-			return fmt.Errorf("%w: POST %s: %s",
-				control.ErrCSMSRefused, path, answer)
-		}
+	refused := func(item confirmation) bool { return !item.Success }
+
+	if len(confirmations) == notSet ||
+		slices.ContainsFunc(confirmations, refused) {
+		return fmt.Errorf("%w: POST %s: %s",
+			control.ErrCSMSRefused, path, answer)
 	}
 
 	return nil

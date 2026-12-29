@@ -101,10 +101,10 @@ func TestPay(t *testing.T) {
 	checkStart(t, "payment", fake, `"transactionLimit":`+costLimit,
 		`"additionalIdToken":"1234"`, `"evseId":1`)
 
-	err = target.Pay(
-		t.Context(), stationID, json.RawMessage(`[`))
-	if err == nil {
-		t.Error("broken payment: error = nil, want an error")
+	err = target.Pay(t.Context(), stationID,
+		json.RawMessage(`{"evseId":1,"tip":5}`))
+	if !errors.Is(err, control.ErrNotSupported) {
+		t.Errorf("unknown field: error = %v, want ErrNotSupported", err)
 	}
 }
 
@@ -191,6 +191,10 @@ func TestScanQRCodeUnavailable(t *testing.T) {
 			want: control.ErrCSMSRefused,
 		},
 		{
+			body: "wrong token", status: http.StatusUnauthorized,
+			want: control.ErrCSMSRefused,
+		},
+		{
 			body: body, status: http.StatusBadGateway,
 			want: control.ErrCSMSRefused,
 		},
@@ -223,6 +227,12 @@ func TestLimitTransaction(t *testing.T) {
 		t.Context(), childTag, tokenInfo(statusAccepted, ""))
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	err = target.LimitTransaction(
+		t.Context(), stationID, json.RawMessage(`{"maxCost":null}`))
+	if !errors.Is(err, control.ErrNotSupported) {
+		t.Errorf("no amount: error = %v, want ErrNotSupported", err)
 	}
 
 	checkLimit(t, target, fake, costLimit,

@@ -18,6 +18,7 @@ import (
 )
 
 const (
+	protocolField      = "protocol"
 	statusAccepted     = "Accepted"
 	profileNone        = 0
 	profileBasicAuth   = 1
@@ -195,7 +196,7 @@ func TestStationChangesVersion(t *testing.T) {
 		}
 	}
 
-	if got := fake.last().object()["protocol"]; got != "ocpp2.0.1" {
+	if got := fake.last().object()[protocolField]; got != "ocpp2.0.1" {
 		t.Errorf("protocol = %v, want ocpp2.0.1", got)
 	}
 
@@ -209,6 +210,30 @@ func TestStationChangesVersion(t *testing.T) {
 		"?identifier=CP01&tenantId=1"
 	if got := fake.last().line; got != want {
 		t.Errorf("request = %s, want %s", got, want)
+	}
+}
+
+// An adapter that starts again does not know which version CitrineOS has for a
+// station.
+func TestStationVersionAfterRestart(t *testing.T) {
+	t.Parallel()
+
+	fake := newFake()
+
+	err := newTarget(t, fake).RegisterStation(
+		t.Context(), stationID, registration201(profileNone, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = newTarget(t, fake).RegisterStation(
+		t.Context(), stationID, noPassword())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := fake.last().object()[protocolField]; got != "ocpp1.6" {
+		t.Errorf("protocol = %v, want ocpp1.6", got)
 	}
 }
 
@@ -235,7 +260,7 @@ func checkStationInsert(t *testing.T, insert exchange) {
 	t.Helper()
 
 	object := insert.object()
-	if object["protocol"] != "ocpp1.6" ||
+	if object[protocolField] != "ocpp1.6" ||
 		object["tenantId"] != float64(tenantID) ||
 		object["createdAt"] != "2026-12-20T17:00:00Z" {
 		t.Fatalf("object = %v", object)
@@ -570,6 +595,10 @@ func commandCases() []commandCase {
 			`[{"success":false,"payload":"not connected"}]`,
 			payloadReset,
 			notSet,
+		},
+		{
+			control.ErrCSMSRefused, "no confirmation", actionReset, "[]",
+			payloadReset, notSet,
 		},
 		{
 			control.ErrCSMSRefused, "modules", "GetDiagnostics", "[{}]",
