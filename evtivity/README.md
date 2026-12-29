@@ -21,6 +21,20 @@ Package evtivity implements the Octane control contract for EVtivity CSMS
   or 2.1. A new password goes to POST /v1/stations/{id}/credentials and a new
   security profile to PATCH /v1/stations/{id}: EVtivity refuses the first one as
   a command, and does not learn the second one from it.
+- The account of a driver: the prepaid balance.
+- Pay at a terminal, or scan a valid QR code: POST /v1/ad-hoc-payments, as the
+  provider of the payment does. A QR code with a fault goes to POST
+  /v1/portal/guest/qr/validate, which must refuse it.
+- Limit the cost of a transaction: the prepaid balance of the token that was
+  provisioned last.
+
+EVtivity keeps the certificate request of a station until an operator gives the
+signed certificate. [Target.SignRequests] is that operator, with a CA of its
+own.
+
+EVtivity takes a client certificate with security profile 3 only when the
+station got it with SignCertificate. rig/evtivity/setup.sh shows how a new
+station gets its first one.
 
 EVtivity stops a transaction of a token that belongs to no driver. So each
 accepted token gets the same driver, which [Target] makes when it is absent.
@@ -36,17 +50,21 @@ EVtivity has no API for these steps, so they get
   EVtivity sends the interval of its settings, which it keeps for a minute. It
   refuses the connection of a blocked station, so it answers no BootNotification
   with Rejected.
-- The group of a token, and the account of a driver.
+- The group of a token, and the tariff of a driver.
+- A driver who may not use bidirectional charging, or a charging profile for the
+  needs of an EV.
+- A limit of the energy or the time of a transaction.
 - A password with other characters than letters, digits and \*-\_=:+|@. in a
   station of OCPP 1.6.
-- The organizationName of a client certificate.
-- The operations of OCPP 2.1 for limits, charging profiles and payments.
+
+EVtivity does not compare the organizationName of a client certificate with a
+value of an operator, so the adapter ignores the one of a registration.
 
 ## Example
 
 Serve the control contract for EVtivity. A program passes the Target to
-control.Run. This CSMS has no API to scan a QR code, so the contract answers 501
-there and sends no request to it.
+control.Run. This CSMS has no group of an id token, so the contract answers 501
+to a token that has one, and sends no request to it.
 
 ```go
 package main
@@ -67,8 +85,8 @@ import (
 const timeout = time.Minute
 
 // Serve the control contract for EVtivity. A program passes the Target to
-// control.Run. This CSMS has no API to scan a QR code, so the contract answers
-// 501 there and sends no request to it.
+// control.Run. This CSMS has no group of an id token, so the contract answers
+// 501 to a token that has one, and sends no request to it.
 func main() {
     client := new(http.Client)
     client.Timeout = timeout
@@ -89,9 +107,9 @@ func main() {
     handler := control.NewHandler(target, "a secret token")
 
     request := httptest.NewRequestWithContext(
-        context.Background(), http.MethodPost,
-        "/v1/stations/CS001/qr-code-scans",
-        strings.NewReader(`{"evseId":1}`),
+        context.Background(), http.MethodPut,
+        "/v1/id-tokens/AABBCC",
+        strings.NewReader(`{"status":"Accepted","parentIdTag":"FAMILY"}`),
     )
     request.Header.Set("Authorization", "Bearer a secret token")
 
@@ -134,6 +152,7 @@ This package is part of [`octaneadapters`](../README.md).
 _This file comes from the Go source: change the package comment or the example,
 then run `make readmes`._
 
+[Target.SignRequests]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/evtivity#Target.SignRequests
 [Target]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/evtivity#Target
 [github.com/evcorehq/octaneadapters/control.ErrNotSupported]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#ErrNotSupported
 [github.com/evcorehq/octaneadapters/control.Target]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Target

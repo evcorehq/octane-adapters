@@ -33,13 +33,17 @@ When a station answers a command with a CALLERROR, the gateway answers with HTTP
 so the step fails.
 
 The gateway does not store a new AuthorizationKey that a station accepts. An
-operator sets it again on the credentials path. The adapter does not do that in
-its place, so a story of a password change fails.
+operator sets it again on the credentials path, so the adapter does that when
+the station has accepted the command.
+
+The gateway has no TLS. Its guide puts a proxy in front, so a station of
+security profile 2 is one of profile 1 behind that proxy.
 
 The gateway has no API for these steps, so they get
 [github.com/evcorehq/octaneadapters/control.ErrNotSupported]:
 
-- A station of another OCPP version than 1.6, and the security profiles 2 and 3.
+- A station of another OCPP version than 1.6, and security profile 3: the
+  gateway reads no client certificate.
 - A password that is not text, and a password for a station that has never
   connected. The gateway stores none before that.
 - DeleteCertificate. The gateway wants the SHA-256 of the whole certificate,

@@ -5,6 +5,7 @@ package eveys_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -30,7 +31,7 @@ const (
 
 	none     = 0
 	profile1 = 1
-	profile2 = 2
+	profile3 = 3
 	oneCall  = 1
 	interval = 60
 	// waitForCommand bounds the wait for the outcome of a command.
@@ -191,8 +192,8 @@ func TestTarget_RegisterStation_Error(t *testing.T) {
 			control.ErrNotSupported, nil, control.Version201, "", none,
 			http.StatusOK,
 		},
-		"TLS": {
-			control.ErrNotSupported, nil, control.Version16, "", profile2,
+		"client certificate": {
+			control.ErrNotSupported, nil, control.Version16, "", profile3,
 			http.StatusOK,
 		},
 		"certificate": {
@@ -458,6 +459,41 @@ func TestTarget_SendCommand_Answer(t *testing.T) {
 		err := target.SendCommand(t.Context(), test.id, resetAction,
 			json.RawMessage(softReset))
 		checkError(t, name, err, test.want)
+	}
+}
+
+// The gateway stores a new password only when the operator gives it.
+func TestTarget_SendCommand_Password(t *testing.T) {
+	t.Parallel()
+
+	for status, want := range map[string]int{
+		"Accepted": oneCall + oneCall, "Rejected": oneCall,
+	} {
+		var got []string
+
+		target := newTarget(t,
+			func(writer http.ResponseWriter, req *http.Request) {
+				body, _ := io.ReadAll(req.Body)
+				got = append(got, fmt.Sprintf("%s %s %s",
+					req.Method, req.URL.Path, body))
+				_, _ = io.WriteString(writer, `{"status":"`+status+`"}`)
+			}, noCommand(t))
+
+		err := target.SendCommand(t.Context(), stationID,
+			"ChangeConfiguration", json.RawMessage(
+				`{"key":"AuthorizationKey","value":"6162"}`))
+		checkError(t, status, err, nil)
+
+		if len(got) != want {
+			t.Fatalf("%s: requests = %q, want %d", status, got, want)
+		}
+
+		const stored = `PUT /api/v1/charge-points/CP01/credentials ` +
+			`{"password":"ab"}`
+
+		if last := got[len(got)-oneCall]; want > oneCall && last != stored {
+			t.Errorf("last request = %s, want %s", last, stored)
+		}
 	}
 }
 

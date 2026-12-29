@@ -42,6 +42,7 @@ const (
 	setSecurity = "PUT /api/v1/stations/CP01/security"
 	find        = "GET /api/v1/stations/CP01"
 	saveTag     = "POST /api/v1/tokens"
+	remove      = "DELETE /api/v1/stations/CP01"
 	deleteTag   = "DELETE /api/v1/tokens/TAG1"
 	send        = "POST /api/v1/stations/CP01/commands"
 	certificate = "POST /api/v1/stations/CP01/certificate/commands"
@@ -66,7 +67,6 @@ const (
 
 	none     = 0
 	profile1 = 1
-	interval = 60
 	once     = 1
 )
 
@@ -152,11 +152,23 @@ func newServer(replies map[string]reply) *fakeServer {
 func start(t *testing.T, fake http.Handler) *evserverlite.Target {
 	t.Helper()
 
+	return startWith(t, fake, func(string, string, error) {})
+}
+
+// startWith is start with a function for the end of each change of a password.
+func startWith(
+	t *testing.T,
+	fake http.Handler,
+	done func(stationID, action string, err error),
+) *evserverlite.Target {
+	t.Helper()
+
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)
 
 	cfg := config(server.URL + "/")
 	cfg.HTTPClient = server.Client()
+	cfg.CommandDone = done
 
 	target, err := evserverlite.New(cfg)
 	if err != nil {
@@ -168,7 +180,9 @@ func start(t *testing.T, fake http.Handler) *evserverlite.Target {
 
 func config(address string) evserverlite.Config {
 	return evserverlite.Config{
-		HTTPClient: http.DefaultClient, URL: address, Tenant: "octane",
+		HTTPClient:  http.DefaultClient,
+		CommandDone: func(string, string, error) {},
+		URL:         address, Tenant: "octane",
 		Email: "a@example.com", Password: "secret",
 	}
 }
@@ -241,36 +255,78 @@ func TestNew_Config(t *testing.T) {
 func TestTarget_RegisterStation(t *testing.T) {
 	t.Parallel()
 
-	for name, replies := range map[string]map[string]reply{
-		"new": nil,
-		"known": {
-			create: {body: noFields, status: http.StatusConflict},
-		},
-	} {
-		fake := newServer(replies)
+	fake := newServer(nil)
 
-		err := start(t, fake).RegisterStation(
-			t.Context(), stationID, station(control.Version16))
-		checkError(t, name, err, nil)
-		checkCalls(t, name, fake, created, accepts, unsecured)
+	err := start(t, fake).RegisterStation(
+		t.Context(), stationID, station(control.Version16))
+	checkError(t, "new", err, nil)
+	checkCalls(t, "new", fake, created, accepts, unsecured)
+}
+
+// A known station is made anew, so that it has a password that the adapter can
+// read, and nothing of an earlier story.
+func TestTarget_RegisterStation_Known(t *testing.T) {
+	t.Parallel()
+
+	fake := newServer(map[string]reply{
+		create: {body: noFields, status: http.StatusConflict},
+		remove: {body: noFields, status: http.StatusOK},
+	})
+
+	err := start(t, fake).RegisterStation(
+		t.Context(), stationID, station(control.Version16))
+	checkError(t, "known", err, control.ErrCSMSRefused)
+	checkCalls(t, "known", fake, created, remove, created)
+
+	fake = newServer(map[string]reply{
+		create: {body: noFields, status: http.StatusConflict},
+		remove: {body: noFields, status: http.StatusBadRequest},
+	})
+
+	err = start(t, fake).RegisterStation(
+		t.Context(), stationID, station(control.Version16))
+	checkError(t, "kept", err, control.ErrCSMSRefused)
+}
+
+// The server makes the password itself.
+func TestTarget_RegisterStationPassword(t *testing.T) {
+	t.Parallel()
+
+	for version, want := range map[string]string{
+		control.Version16: "6d616465", control.Version201: "made",
+	} {
+		fake := newServer(map[string]reply{
+			create: {body: `{"secret":"made"}`, status: http.StatusOK},
+		})
+		password := "of the story"
+		secured := station(version)
+		secured.SecurityProfile = profile1
+		secured.BasicAuthPassword = &password
+
+		got, err := start(t, fake).RegisterStationPassword(
+			t.Context(), stationID, secured)
+		checkError(t, version, err, nil)
+
+		if got != want {
+			t.Errorf("password for %s = %q, want %q", version, got, want)
+		}
+
+		if last := fake.calls[len(fake.calls)-once]; last != setSecurity+
+			` {"securityProfile":1,"sendToStation":false}` {
+			t.Errorf("last request: %s", last)
+		}
 	}
 }
 
 func TestTarget_RegisterStation_Refused(t *testing.T) {
 	t.Parallel()
 
-	secured := station(control.Version16)
-	secured.SecurityProfile = profile1
+	fake := newServer(nil)
 
-	for name, wanted := range map[string]control.Station{
-		"OCPP 2.1": station(control.Version21), "security": secured,
-	} {
-		fake := newServer(nil)
-
-		err := start(t, fake).RegisterStation(t.Context(), stationID, wanted)
-		checkError(t, name, err, control.ErrNotSupported)
-		checkCalls(t, name, fake)
-	}
+	err := start(t, fake).RegisterStation(
+		t.Context(), stationID, station(control.Version21))
+	checkError(t, "OCPP 2.1", err, control.ErrNotSupported)
+	checkCalls(t, "OCPP 2.1", fake)
 
 	for _, route := range []string{signIn, create, change, setSecurity} {
 		fake := newServer(map[string]reply{
@@ -299,12 +355,6 @@ func TestTarget_SetBootNotification(t *testing.T) {
 
 	err = target.SetBootNotification(t.Context(), "CP02", answer)
 	checkError(t, "unknown", err, control.ErrUnknownStation)
-
-	seconds := interval
-	answer.Interval = &seconds
-
-	err = target.SetBootNotification(t.Context(), stationID, answer)
-	checkError(t, "interval", err, control.ErrNotSupported)
 }
 
 func TestTarget_ProvisionIDToken(t *testing.T) {
@@ -383,6 +433,25 @@ func TestTarget_ProvisionIDToken_NotSupported(t *testing.T) {
 	}
 }
 
+// The server cannot store the answer to a reservation without an EVSE.
+func TestTarget_SendCommand_ReserveNow(t *testing.T) {
+	t.Parallel()
+
+	for payload, want := range map[string]error{
+		`{"id":1}`:                            control.ErrNotSupported,
+		`{"id":1,"evseId":1}`:                 nil,
+		`{"reservationId":1,"connectorId":0}`: nil,
+	} {
+		fake := newServer(map[string]reply{
+			find: {body: online, status: http.StatusOK},
+		})
+
+		err := start(t, fake).SendCommand(
+			t.Context(), stationID, "ReserveNow", json.RawMessage(payload))
+		checkError(t, payload, err, want)
+	}
+}
+
 func TestTarget_SendCommand(t *testing.T) {
 	t.Parallel()
 
@@ -391,9 +460,6 @@ func TestTarget_SendCommand(t *testing.T) {
 			softPayload},
 		{resetAction, online2, send +
 			` {"action":"Reset","ocppVersion":"2.0.1",` + softPayload},
-		{"DeleteCertificate", online, certificate +
-			` {"action":"DeleteCertificate","ocppVersion":"1.6",` +
-			softPayload},
 	} {
 		fake := newServer(map[string]reply{
 			find: {body: test.state, status: http.StatusOK},
@@ -422,10 +488,6 @@ func TestTarget_SendCommand_Refused(t *testing.T) {
 		},
 		"wrong answer": {
 			control.ErrCSMSRefused, stationID, resetAction, noObject, "",
-		},
-		"no API": {
-			control.ErrNotSupported, stationID, "InstallCertificate", online2,
-			"",
 		},
 		"wrong payload": {
 			control.ErrCSMSRefused, stationID, resetAction, online,

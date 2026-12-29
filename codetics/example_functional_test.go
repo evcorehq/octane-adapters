@@ -18,8 +18,9 @@ import (
 const timeout = time.Minute
 
 // Serve the control contract for Codetics OCPP. A program passes the Target to
-// control.Run. This CSMS has no API to scan a QR code, so the contract answers
-// 501 there and sends no request to it.
+// control.Run. This CSMS has no API to choose whether an EV gets a charging
+// profile for its needs, so the contract answers 501 there and sends no request
+// to it.
 func ExampleNew() {
 	client := new(http.Client)
 	client.Timeout = timeout
@@ -40,9 +41,9 @@ func ExampleNew() {
 	handler := control.NewHandler(target, "a secret token")
 
 	request := httptest.NewRequestWithContext(
-		context.Background(), http.MethodPost,
-		"/v1/stations/CS001/qr-code-scans",
-		strings.NewReader(`{"evseId":1}`),
+		context.Background(), http.MethodPut,
+		"/v1/stations/CS001/charging-profiles",
+		strings.NewReader(`{"provide":false}`),
 	)
 	request.Header.Set("Authorization", "Bearer a secret token")
 

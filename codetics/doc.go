@@ -19,20 +19,31 @@
 //   - Limit the transaction: PUT /api/v1/transactions/{id}/limits for the
 //     running transaction, or PUT /api/v1/stations/{id}/transaction-limits for
 //     the next one.
+//   - Pay at a terminal, or scan a valid QR code: POST
+//     /api/v1/stations/{id}/commands/remote-start with a DirectPayment token
+//     and the limits, as the payment provider does. A QR code with a fault
+//     goes to POST /api/v1/payments/qr/validate, which must refuse it.
 //
-// Codetics OCPP has one way to show the cost for each station. Config.CostMode
-// sets it, because the contract has no field for it.
+// The CSMS calculates the cost of each station, until the station gets a
+// tariff: with SetDefaultTariff, or in the account of a driver. Then the
+// adapter sets the cost_mode of the station to Local. Config.CostMode sets one
+// mode for all stations instead.
+//
+// These parts of a request have no place in Codetics OCPP, and the adapter
+// ignores them:
+//
+//   - The interval of the BootNotification answer. It is a setting of the whole
+//     CSMS (HEARTBEAT_INTERVAL_SECS).
+//   - The serial number and the organizationName of a client certificate. The
+//     CSMS compares the commonName with the identity of the station, and the
+//     organizationName with a setting of the whole CSMS (OCPP_CSO_NAME).
 //
 // Codetics OCPP has no API for these steps, so they get
 // [github.com/evcorehq/octaneadapters/control.ErrNotSupported]:
 //
-//   - The interval of the BootNotification answer, and whether an EV gets a
-//     charging profile for its needs. Both are settings of the whole CSMS.
-//   - The serial number and the organizationName of a client certificate. The
-//     CSMS learns the first one from the BootNotification, and the second one
-//     is a setting of the whole CSMS.
+//   - Whether an EV gets a charging profile for its needs.
 //   - An id token with another status than Accepted, Blocked, Expired or
-//     Invalid, and the energy transfer modes of a driver.
-//   - A payment, at a terminal or with a QR code. The CSMS leaves the payment
-//     page to the company that uses it.
+//     Invalid.
+//   - A driver who may not use bidirectional charging. ALLOW_BIDIRECTIONAL of
+//     the CSMS allows it to each driver, and the adapter expects that.
 package codetics

@@ -60,10 +60,12 @@ type exchange struct {
 
 // fakeCitrine stands in for the CitrineOS REST and GraphQL APIs.
 type fakeCitrine struct {
-	graphQL    func(req graphQLRequest) string
-	stations   map[string]int
-	auths      map[string]int
-	restBody   string
+	graphQL  func(req graphQLRequest) string
+	stations map[string]int
+	auths    map[string]int
+	restBody string
+	// refused is a path that gets the status 400.
+	refused    string
 	exchanges  []exchange
 	tokens     int
 	restStatus int
@@ -78,6 +80,7 @@ func newFake() *fakeCitrine {
 		stations:   map[string]int{},
 		auths:      map[string]int{},
 		restBody:   "",
+		refused:    "",
 		exchanges:  nil,
 		tokens:     notSet,
 		restStatus: notSet,
@@ -114,6 +117,18 @@ func (f *fakeCitrine) ServeHTTP(writer http.ResponseWriter, req *http.Request) {
 	case pathGraphQL:
 		f.serveGraphQL(writer, raw)
 	default:
+		if f.refused != "" && strings.HasSuffix(req.URL.Path, f.refused) {
+			writer.WriteHeader(http.StatusBadRequest)
+		}
+
+		// One station variable gets one answer, not a list.
+		if f.restBody == successBody &&
+			strings.HasSuffix(req.URL.Path, "/provisionStationVariables") {
+			_, _ = io.WriteString(writer, `{"success":true}`)
+
+			return
+		}
+
 		f.serveREST(writer)
 	}
 }

@@ -18,8 +18,8 @@ import (
 const timeout = time.Minute
 
 // Serve the control contract for EVtivity. A program passes the Target to
-// control.Run. This CSMS has no API to scan a QR code, so the contract answers
-// 501 there and sends no request to it.
+// control.Run. This CSMS has no group of an id token, so the contract answers
+// 501 to a token that has one, and sends no request to it.
 func ExampleNew() {
 	client := new(http.Client)
 	client.Timeout = timeout
@@ -40,9 +40,9 @@ func ExampleNew() {
 	handler := control.NewHandler(target, "a secret token")
 
 	request := httptest.NewRequestWithContext(
-		context.Background(), http.MethodPost,
-		"/v1/stations/CS001/qr-code-scans",
-		strings.NewReader(`{"evseId":1}`),
+		context.Background(), http.MethodPut,
+		"/v1/id-tokens/AABBCC",
+		strings.NewReader(`{"status":"Accepted","parentIdTag":"FAMILY"}`),
 	)
 	request.Header.Set("Authorization", "Bearer a secret token")
 

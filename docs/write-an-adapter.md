@@ -223,10 +223,14 @@ which side is wrong:
 
 Add a folder `rig/mycsms/` with two files:
 
-- `compose.yaml` starts your CSMS and the adapter, with images at a fixed version
-  and test credentials only. Give each service a health check. A TLS server can
-  read its files from `.cache/rig/tls`; `rig/make-certificates.sh` lists them.
-- `rig.env` holds the addresses for stations and the stories to run.
+- `compose.yaml` starts your CSMS and the adapter, with images at a fixed
+  version and test credentials only. Give each service a health check. It takes
+  the certificates, the adapter and Octane from
+  [rig/services.yaml](../rig/services.yaml). A TLS server reads its files from
+  the volume `tls`; [make-certificates.sh](../rig/make-certificates.sh) lists
+  them.
+- `rig.env` holds the OCPP versions, the addresses for stations and the stories
+  that CI runs. [stories.sh](../rig/stories.sh) lists the settings.
 
 [rig/evtivity/](../rig/evtivity/compose.yaml) uses the images of the CSMS, and
 [rig/steve/](../rig/steve/compose.yaml) builds the CSMS from its source.
@@ -234,10 +238,12 @@ Add a folder `rig/mycsms/` with two files:
 Dockerfile. Then one command starts everything, runs the stories and stops it:
 
 ```sh
-rig/run.sh mycsms
+rig/run.sh mycsms         # the stories that CI runs
+rig/run.sh mycsms score   # all stories, three times, and the Octane Score
 ```
 
-Add the name to the matrix in `.github/workflows/rig.yml`, so that CI runs it too.
+[Reproduce a score](reproduce-a-score.md) explains the runs. Add the name to
+the matrix in `.github/workflows/rig.yml`, so that CI runs it too.
 
 ## 8. Share it
 

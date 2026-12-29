@@ -21,8 +21,8 @@ const timeout = time.Minute
 const tenant = 1
 
 // Serve the control contract for CitrineOS. A program passes the Target to
-// control.Run. This CSMS has no API to scan a QR code, so the contract answers
-// 501 there and sends no request to it.
+// control.Run. This CSMS has no API for the charging profiles of a station that
+// asks for them, so the contract answers 501 there and sends no request to it.
 func ExampleNew() {
 	client := new(http.Client)
 	client.Timeout = timeout
@@ -44,9 +44,9 @@ func ExampleNew() {
 	handler := control.NewHandler(target, "a secret token")
 
 	request := httptest.NewRequestWithContext(
-		context.Background(), http.MethodPost,
-		"/v1/stations/CS001/qr-code-scans",
-		strings.NewReader(`{"evseId":1}`),
+		context.Background(), http.MethodPut,
+		"/v1/stations/CS001/charging-profiles",
+		strings.NewReader(`{"provide":true}`),
 	)
 	request.Header.Set("Authorization", "Bearer a secret token")
 

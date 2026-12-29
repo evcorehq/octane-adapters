@@ -2,6 +2,12 @@
   "settings": {
     "ocpp.offlineCommandTtlHours": 0,
     "stationMessage.enabled": false,
-    "ocpp.clockAlignedInterval": 0
+    "ocpp.heartbeatInterval": 30,
+    "ocpp.clockAlignedInterval": 0,
+    "pnc.enabled": true,
+    "pnc.provider": "local",
+    "pnc.ocsp.allowedPrivateHosts": ["lab"],
+    "pnc.local.emaidCountry": "NL",
+    "pnc.local.emaidProviderId": "OCT"
   }
 }

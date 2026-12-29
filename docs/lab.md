@@ -64,6 +64,11 @@ token to `/token` below it. For CitrineOS v2.1.0:
 CITRINEOS_INTEGRATIONS_V2GCA='{"hubject":{"baseUrl":"http://lab:8110","tokenUrl":"http://lab:8110/token"}}'
 ```
 
+`POST /pool` takes the same request of an EV without a token, as `exiRequest`
+and `iso15118SchemaVersion` in JSON. Codetics OCPP asks it with
+`OCPP_CONTRACT_POOLS=http://lab:8110/pool`, and EV Supervision Lite with
+`OCPP_ISO15118_CONTRACT_URL=http://lab:8110/pool`.
+
 The responses for an EV are recorded messages ([lab/exi](../lab/exi/README.md)).
 They are valid EXI, but no EV can use the contracts in them. The provider does
 not check the signature of the EV.

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 
 	"github.com/evcorehq/octaneadapters/control"
 )
@@ -31,6 +33,8 @@ type idToken struct {
 type account struct {
 	Balance json.Number     `json:"balance"`
 	Tariff  json.RawMessage `json:"tariff"`
+	// EnergyTransfer are the energy transfer modes that the driver may use.
+	EnergyTransfer []string `json:"energyTransfer"`
 }
 
 // ProvisionIDToken stores the id token, and replaces the one with the same id
@@ -78,17 +82,36 @@ func (t *Target) addAccount(
 		return fmt.Errorf("account of a driver: %w", err)
 	}
 
+	// The CSMS allows bidirectional charging to each driver or to none
+	// (ALLOW_BIDIRECTIONAL). The adapter expects the first.
+	if driver.EnergyTransfer != nil && !slices.ContainsFunc(
+		driver.EnergyTransfer, func(mode string) bool {
+			return strings.HasSuffix(mode, "_BPT")
+		}) {
+		return fmt.Errorf("%w: the CSMS allows a driver each energy "+
+			"transfer mode", control.ErrNotSupported)
+	}
+
 	token.PrepaidBalance = driver.Balance
 
 	if driver.Tariff == nil {
 		return nil
 	}
 
+	return t.addTariff(ctx, driver.Tariff, token)
+}
+
+// addTariff stores the tariff of a driver, and adds it to token.
+func (t *Target) addTariff(
+	ctx context.Context,
+	content json.RawMessage,
+	token *idToken,
+) error {
 	var tariff struct {
 		TariffID string `json:"tariffId"`
 	}
 
-	err = json.Unmarshal(driver.Tariff, &tariff)
+	err := json.Unmarshal(content, &tariff)
 	if err != nil || tariff.TariffID == "" {
 		return fmt.Errorf("%w: a tariff without a tariffId",
 			control.ErrNotSupported)
@@ -96,8 +119,16 @@ func (t *Target) addAccount(
 
 	token.TariffID = tariff.TariffID
 
+	// Only a station that calculates the cost gets the tariff.
+	if stationID, ok := t.last.Load().(string); ok {
+		err = t.setCostMode(ctx, stationID, costLocal)
+		if err != nil {
+			return err
+		}
+	}
+
 	return t.send(ctx, http.MethodPut,
-		"/tariffs/"+url.PathEscape(tariff.TariffID), driver.Tariff, nil)
+		"/tariffs/"+url.PathEscape(tariff.TariffID), content, nil)
 }
 
 // isTokenStatus reports whether the CSMS can store the status of a token.

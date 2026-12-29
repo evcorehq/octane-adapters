@@ -66,6 +66,7 @@ Output:
 | [`OCSPRequest`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#OCSPRequest) | OCSPRequest is what a CSMS asked the OCSP responder about: one certificate, with the names of OCSPRequestDataType (OCPP 2.x Part 2). |
 | [`ValidEMAID`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#ValidEMAID) | ValidEMAID is the one of the contract that is valid. |
 | [`RevokedEMAID`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#RevokedEMAID) | RevokedEMAID is the one of the contract that is revoked. |
+| [`PoolPath`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#PoolPath) | PoolPath is the path of a contract certificate pool, as Codetics OCPP asks one. |
 
 The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab).
 This package is part of [`octaneadapters`](../README.md).

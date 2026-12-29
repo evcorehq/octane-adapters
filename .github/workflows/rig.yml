@@ -7,19 +7,20 @@ on:
   pull_request:
     paths:
       - "rig/**"
+      - "citrineos/**"
       - "cmd/**"
       - "codetics/**"
       - "control/**"
       - "eveys/**"
       - "evserverlite/**"
       - "evtivity/**"
+      - "lab/**"
       - "nanocsms/**"
       - "ocppcs/**"
       - "opencpo/**"
       - "steve/**"
       - "go.mod"
       - "go.sum"
-      - "Dockerfile"
       - ".github/workflows/rig.yml"
 
 concurrency:
@@ -32,13 +33,14 @@ jobs:
   stories:
     name: Stories (${{ matrix.csms }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
         csms:
+          - citrineos
           - codetics
           - eveys
           - evserverlite
@@ -52,13 +54,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: stable
-
       - name: Run the stories
         run: rig/run.sh "${{ matrix.csms }}"
 
       - name: Show the logs of the CSMS
         if: failure()
-        run: tail -n 300 ".cache/rig/${{ matrix.csms }}/compose.log"
+        run: tail -n 300 "results/${{ matrix.csms }}/short/compose.log"

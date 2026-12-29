@@ -3,6 +3,7 @@
 package lab_test
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -305,6 +306,57 @@ func TestProviderContracts(t *testing.T) {
 			checkContracts(t, body, test.want)
 		})
 	}
+}
+
+// A contract certificate pool answers with the messages alone.
+func TestContractPool(t *testing.T) {
+	t.Parallel()
+
+	status, body := call(t, newIssued(t).contracts.Provider(),
+		http.MethodPost, lab.PoolPath, "", poolRequest(t, installRequest))
+
+	var answer struct {
+		Status    string   `json:"status"`
+		Response  []byte   `json:"exiResponse"`
+		Responses [][]byte `json:"exiResponses"`
+	}
+
+	err := json.Unmarshal([]byte(body), &answer)
+	if status != http.StatusOK || err != nil || answer.Status != "Accepted" ||
+		!bytes.Equal(answer.Response, bytes.Join(answer.Responses, nil)) ||
+		!strings.HasPrefix(
+			string(bytes.Join(answer.Responses, nil)), installResponse) {
+		t.Errorf("status = %d, answer = %s, %v", status, body, err)
+	}
+}
+
+func TestContractPoolRefuses(t *testing.T) {
+	t.Parallel()
+
+	for name, body := range map[string]string{
+		"no EXI":  poolRequest(t, "<xml>"),
+		"no JSON": "[",
+	} {
+		status, answer := call(t, newIssued(t).contracts.Provider(),
+			http.MethodPost, lab.PoolPath, "", body)
+		if status != http.StatusBadRequest {
+			t.Errorf("%s: status = %d, want 400: %s", name, status, answer)
+		}
+	}
+}
+
+// poolRequest returns the body of a request to a contract certificate pool.
+func poolRequest(t *testing.T, exi string) string {
+	t.Helper()
+
+	body, err := json.Marshal(map[string]any{
+		"iso15118SchemaVersion": namespace2, "exiRequest": []byte(exi),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(body)
 }
 
 // checkContracts checks how each response in an answer starts.

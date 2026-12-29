@@ -123,6 +123,7 @@ CP01 Reset {"type":"Soft"}
 | [`Run`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Run) | Run serves the control contract with target until ctx ends. |
 | [`BootNotification`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#BootNotification) | BootNotification is how the CSMS answers the BootNotification of one station (OCPP 1.6 section 6.4, BootNotification.conf; OCPP 2.x Part 2, BootNotificationResponse). |
 | [`IDToken`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#IDToken) | IDToken is how the CSMS answers an Authorize for one id token (OCPP 1.6 section 7.27, IdTagInfo; OCPP 2.x Part 2, IdTokenInfoType). |
+| [`PasswordMaker`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#PasswordMaker) | PasswordMaker is a Target for a CSMS that makes the password of a station itself. |
 | [`QRCode`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#QRCode) | QRCode is the scan of the QR code of an EVSE by a driver (OCPP 2.1 use case C25). |
 | [`RunOptions`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#RunOptions) | RunOptions is what Run needs from the program around it. |
 | [`Station`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Station) | Station is what the CSMS learns about a station when the station is registered. |

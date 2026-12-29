@@ -21,6 +21,13 @@ through CitrineOS's public APIs only. CitrineOS code is never changed.
 - Ask the CSMS to send a command: REST POST
   /ocpp/\<version>/\<module>/\<action>?identifier=&tenantId=, with the OCPP
   version that the station was registered with.
+- The account of a driver: the prepaid balance of an Authorization.
+- Pay at a terminal: an Authorization of the type DirectPayment, then
+  RequestStartTransaction with the limit. A QR code goes to REST POST
+  /evdriver/webpayment/initiate first, which checks its one-time password.
+- Limit the transaction: the member transactionLimit of the running transaction.
+  Before a transaction starts, only its cost: the prepaid balance of the token
+  that was provisioned last.
 
 The REST API needs a bearer token. CitrineOS v2.1.0 in its default auth mode,
 localDev, mints one at POST /dev/token; [Target] asks for a token with the admin
@@ -30,17 +37,17 @@ CitrineOS, the same data API the CitrineOS operator UI uses.
 CitrineOS v2.1.0 has no OCPP 1.6 REST endpoint for ReserveNow and
 CancelReservation. [Target.SendCommand] returns
 [github.com/evcorehq/octaneadapters/control.ErrNotSupported] for them, so the
-control contract answers 501 not_supported. The same holds for the operations of
-OCPP 2.1 without an API: limit a transaction, provide charging profiles, pay,
-scan a QR code, and the account of a driver. A transport error (connection
-refused, timeout) is
+control contract answers 501 not_supported. The same holds for a charging
+profile for the needs of an EV, for the tariff of a driver, for a driver who may
+not use bidirectional charging, and for a limit of the energy or the time before
+the transaction starts. A transport error (connection refused, timeout) is
 [github.com/evcorehq/octaneadapters/control.ErrCSMSUnavailable].
 
 ## Example
 
 Serve the control contract for CitrineOS. A program passes the Target to
-control.Run. This CSMS has no API to scan a QR code, so the contract answers 501
-there and sends no request to it.
+control.Run. This CSMS has no API for the charging profiles of a station that
+asks for them, so the contract answers 501 there and sends no request to it.
 
 ```go
 package main
@@ -64,8 +71,8 @@ const timeout = time.Minute
 const tenant = 1
 
 // Serve the control contract for CitrineOS. A program passes the Target to
-// control.Run. This CSMS has no API to scan a QR code, so the contract answers
-// 501 there and sends no request to it.
+// control.Run. This CSMS has no API for the charging profiles of a station that
+// asks for them, so the contract answers 501 there and sends no request to it.
 func main() {
     client := new(http.Client)
     client.Timeout = timeout
@@ -87,9 +94,9 @@ func main() {
     handler := control.NewHandler(target, "a secret token")
 
     request := httptest.NewRequestWithContext(
-        context.Background(), http.MethodPost,
-        "/v1/stations/CS001/qr-code-scans",
-        strings.NewReader(`{"evseId":1}`),
+        context.Background(), http.MethodPut,
+        "/v1/stations/CS001/charging-profiles",
+        strings.NewReader(`{"provide":true}`),
     )
     request.Header.Set("Authorization", "Bearer a secret token")
 

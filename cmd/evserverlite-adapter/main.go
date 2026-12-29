@@ -76,10 +76,11 @@ func run(
 				IdleConnTimeout: idleTimeout,
 			},
 		},
-		URL:      cmp.Or(getenv("EVSERVERLITE_URL"), defaultURL),
-		Tenant:   cmp.Or(getenv("EVSERVERLITE_TENANT"), defaultTenant),
-		Email:    getenv("EVSERVERLITE_EMAIL"),
-		Password: getenv("EVSERVERLITE_PASSWORD"),
+		CommandDone: logCommand(logger),
+		URL:         cmp.Or(getenv("EVSERVERLITE_URL"), defaultURL),
+		Tenant:      cmp.Or(getenv("EVSERVERLITE_TENANT"), defaultTenant),
+		Email:       getenv("EVSERVERLITE_EMAIL"),
+		Password:    getenv("EVSERVERLITE_PASSWORD"),
 	})
 	if err != nil {
 		return fmt.Errorf("configure the CSMS: %w", err)
@@ -93,4 +94,11 @@ func run(
 	}
 
 	return nil
+}
+
+func logCommand(logger *slog.Logger) func(string, string, error) {
+	return func(stationID, action string, err error) {
+		logger.Info("command finished", "station", stationID,
+			"action", action, "error", err)
+	}
 }

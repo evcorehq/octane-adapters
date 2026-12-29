@@ -1,0 +1,157 @@
+# CitrineOS 2.1.0 with its control adapter, for Octane.
+#
+# Docker builds CitrineOS from the source of the release, with the Dockerfile of
+# CitrineOS. Nothing of CitrineOS is copied into this repository or changed.
+# CitrineOS is under the Apache License 2.0.
+#
+# The services and their settings are the ones of docker-compose.yml in CitrineOS.
+# These settings are different:
+#
+#   websocket-servers.json  two more servers, with an ECDSA certificate, because
+#                           CitrineOS has one certificate for each port
+#   ...INTEGRATIONS_V2GCA   the lab instead of Hubject, which needs an account
+#
+# Test credentials only. Never put real credentials in this file.
+#
+# Endpoints of the CSMS (host name csms):
+#   8080  HTTP API (the control adapter calls it, and the GraphQL API of Hasura)
+#   8081  OCPP-J WebSocket, security profile 0
+#   8082  security profile 1
+#   8443  security profile 2, and 8445 with the ECDSA certificate
+#   8444  security profile 3, and 8446 with the ECDSA certificate
+#
+# `rig/run.sh citrineos` starts it and runs stories. The first build takes some
+# minutes.
+
+name: rig-citrineos
+
+services:
+  certificates:
+    extends: {file: ../services.yaml, service: certificates}
+
+  lab:
+    extends: {file: ../services.yaml, service: lab}
+
+  octane:
+    extends: {file: ../services.yaml, service: octane}
+    env_file: rig.env
+
+  amqp-broker:
+    image: rabbitmq:3.13.7-management
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  ocpp-db:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_DB: citrine
+      POSTGRES_USER: citrine
+      POSTGRES_PASSWORD: citrine
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "citrine", "-d", "citrine"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  citrineos:
+    image: octane-rig/citrineos:2.1.0
+    build:
+      # The commit of the tag v2.1.0.
+      context: https://github.com/citrineos/citrineos-core.git#4fd7599b91c2fb6e6065e7c9b94be69880cced27
+      dockerfile: apps/ocpp-server/deploy.Dockerfile
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        cd dist/assets/certificates
+        cp /tls/rsa.key leafKey.pem
+        # CitrineOS signs the certificates of the stations with the second
+        # certificate of this file. It takes the algorithm from the request, so
+        # the key must be an ECDSA one, like that of the station.
+        cat /tls/rsa.pem /tls/signing-ca.pem >certChain.pem
+        cp /tls/ecdsa.key leafKeyEcdsa.pem
+        cat /tls/ecdsa.pem /tls/signing-ca.pem >certChainEcdsa.pem
+        cp /tls/client-ca.pem rootCertificate.pem
+        cp /tls/signing-ca.key subCAKey.pem
+        cd ../../..
+        cp /rig/websocket-servers.json dist/assets/
+        exec ./entrypoint.sh
+    environment:
+      APP_NAME: all
+      DB_STRATEGY: migrate
+      CITRINEOS_HOST: 0.0.0.0
+      CITRINEOS_DATABASE_HOST: ocpp-db
+      CITRINEOS_MESSAGEBROKER_AMQP_URL: amqp://guest:guest@amqp-broker:5672
+      CITRINEOS_TIMEOUTS_MAXCALLLENGTHSECONDS: "20"
+      CITRINEOS_FILEACCESS_LOCAL_DEFAULTFILEPATH: /usr/local/apps/citrineos/apps/ocpp-server/dist/assets
+      CITRINEOS_SWAGGER_LOGOPATH: /usr/local/apps/citrineos/apps/ocpp-server/dist/assets/logo.png
+      CITRINEOS_INTEGRATIONS_CHARGINGSTATIONCA: "{}"
+      CITRINEOS_INTEGRATIONS_V2GCA: '{"hubject":{"baseUrl":"http://lab:8110","tokenUrl":"http://lab:8110/token"}}'
+    volumes:
+      - tls:/tls:ro
+      - ./websocket-servers.json:/rig/websocket-servers.json:ro
+    networks:
+      default:
+        aliases: [csms]
+    healthcheck:
+      # The last server that starts. The image has no curl.
+      test:
+        - CMD
+        - bash
+        - -c
+        - exec 3<>/dev/tcp/127.0.0.1/8080 4<>/dev/tcp/127.0.0.1/8446
+      interval: 3s
+      timeout: 5s
+      retries: 60
+    depends_on:
+      ocpp-db:
+        condition: service_healthy
+      amqp-broker:
+        condition: service_healthy
+      lab:
+        condition: service_healthy
+
+  # The metadata of CitrineOS for the GraphQL API.
+  hasura-metadata:
+    image: octane-rig/citrineos:2.1.0
+    entrypoint: ["cp", "-r", "db/hasura-metadata/.", "/hasura-metadata"]
+    volumes:
+      - hasura-metadata:/hasura-metadata
+
+  graphql-engine:
+    image: hasura/graphql-engine:v2.40.3.cli-migrations-v3
+    environment:
+      HASURA_GRAPHQL_DATABASE_URL: postgres://citrine:citrine@ocpp-db:5432/citrine
+      HASURA_GRAPHQL_ENABLE_TELEMETRY: "false"
+    volumes:
+      - hasura-metadata:/hasura-metadata:ro
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/healthz"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+    depends_on:
+      citrineos:
+        condition: service_healthy
+      hasura-metadata:
+        condition: service_completed_successfully
+
+  control-adapter:
+    extends: {file: ../services.yaml, service: control-adapter}
+    command: ["citrineos-adapter"]
+    environment:
+      CITRINEOS_API_URL: http://citrineos:8080
+      CITRINEOS_GRAPHQL_URL: http://graphql-engine:8080/v1/graphql
+    depends_on:
+      graphql-engine:
+        condition: service_healthy
+
+volumes:
+  tls:
+  hasura-metadata:

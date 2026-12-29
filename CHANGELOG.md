@@ -31,9 +31,33 @@ with the section names of Conventional Changelog. The project follows
   and 2.0.1: the package `ocppcs`, the program `cmd/ocppcs-adapter` and
   `rig/ocppcs`. It sends each command that OCPP CS knows. OCPP CS accepts every
   station and every id token, so stories that need another answer are skipped.
+- `rig/run.sh <csms> score` runs every story three times on new servers and
+  prints the Octane Score. It needs Docker only: one image has Octane, the
+  adapters and the lab. [Reproduce a score](docs/reproduce-a-score.md) has the
+  setup of each CSMS and what each lost story is about.
+- `rig/citrineos` starts CitrineOS 2.1.0 from its source, with an RSA and an
+  ECDSA certificate.
+- The rigs for SteVe, Eveys and EV Supervision Lite have TLS, through a proxy
+  as their documentation says.
+- A `control.Target` can implement `PasswordMaker`, for a CSMS that makes the
+  password of a station itself. The adapter for EV Supervision Lite does, so it
+  has security profiles 1 to 3. It also changes the password and the security
+  profile of a station, and sends the certificate commands.
+- The adapters for CitrineOS and EVtivity pay at a terminal, scan QR codes,
+  limit a transaction and set the prepaid balance of a driver. The one for
+  Codetics OCPP also sets a tariff.
+- The adapter for SteVe has security profile 3, SetChargingProfile,
+  RemoteStartTransaction with a charging profile, and DeleteCertificate.
+- The adapter for EVtivity signs the certificate requests of stations, with the
+  CA in `EVTIVITY_CA_CERT_FILE` and `EVTIVITY_CA_KEY_FILE`.
+- The lab answers as a contract certificate pool at `/pool`, for Codetics OCPP
+  and EV Supervision Lite.
 
 ### Bug Fixes
 
+- The adapter for Eveys stores a new password when the station has accepted it.
+- An accepted id token can have several transactions at the same time, so that
+  one that a story left open does not block the next story.
 - The adapter for EVtivity waits until EVtivity notices that a station
   disconnected, before it gives the station a lower security profile. EVtivity
   refused that step sometimes, and all later stories of the run failed.

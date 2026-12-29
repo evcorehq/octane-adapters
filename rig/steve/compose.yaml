@@ -1,4 +1,4 @@
-# SteVe 3.15.0 with its control adapter, for Octane.
+# SteVe 3.15.0 with its database and its control adapter, for Octane.
 #
 # SteVe publishes no image, so Docker builds it from the source of the release,
 # with the Dockerfile of SteVe. Nothing of SteVe is copied into this repository
@@ -8,13 +8,14 @@
 # the password of the database are the ones that SteVe has in its "docker"
 # settings.
 #
-# Ports on the host:
-#   8180  SteVe: web pages, REST API and OCPP-J WebSocket, security profiles 0
-#         and 1
-#   8100  control adapter (Octane control contract, version 1)
+# Endpoints of the CSMS:
+#   http://steve:8180  web pages and REST API (the control adapter calls them)
+#   ws://steve:8180    OCPP-J WebSocket, security profiles 0 and 1
+#   wss://csms:9443    the same through a TLS proxy, security profiles 2 and 3
 #
-# There is no TLS endpoint, so Octane skips the stories of security profiles 2
-# and 3.
+# SteVe can end TLS itself. The rig has a proxy in front, which SteVe has
+# settings for, because Java 25 has no RSA key exchange any more. The OCPP 1.6
+# Security Whitepaper requires two cipher suites with it.
 #
 # `rig/run.sh steve` starts it and runs stories. The container of SteVe compiles
 # SteVe when it starts, which takes some minutes.
@@ -22,6 +23,16 @@
 name: rig-steve
 
 services:
+  certificates:
+    extends: {file: ../services.yaml, service: certificates}
+
+  lab:
+    extends: {file: ../services.yaml, service: lab}
+
+  octane:
+    extends: {file: ../services.yaml, service: octane}
+    env_file: rig.env
+
   # The host name that the "docker" settings of SteVe expect.
   mariadb:
     image: mariadb:10.11.16
@@ -38,14 +49,26 @@ services:
       retries: 40
 
   steve:
+    image: octane-rig/steve:3.15.0
     build:
       context: https://github.com/steve-community/steve.git#steve-3.15.0
     environment:
       # The password of the user "admin", for the web pages and for the REST API.
       AUTH_PASSWORD: rig-only-web
       WEBAPI_VALUE: rig-only-api
-    ports:
-      - "8180:8180"
+      # The headers of the TLS proxy.
+      STEVE_OCPP_SECURITY_PROTOCOLHEADERFROMPROXY: X-Forwarded-Proto
+      STEVE_OCPP_SECURITY_CLIENTCERTHEADERFROMPROXY: X-Client-Cert
+      # SteVe signs the certificates of the stations with this CA.
+      STEVE_OCPP_SECURITY_CSRSIGNING_PROVIDER: local
+      STEVE_OCPP_SECURITY_CSRSIGNING_PROVIDERLOCAL_RSA_CACERTIFICATEPEM: file:/tls/ca.pem
+      STEVE_OCPP_SECURITY_CSRSIGNING_PROVIDERLOCAL_RSA_CAKEYPEM: file:/tls/ca.key
+      # SteVe has this setting for the certification test of the OCA. Without it,
+      # SteVe refuses security profile 3 until the station has connected once
+      # with another profile and told its serial number.
+      STEVE_OCPP_OCTTQUIRKSENABLED: "true"
+    volumes:
+      - tls:/tls:ro
     healthcheck:
       # The image has no curl and no wget, so bash sends the request.
       test:
@@ -61,20 +84,29 @@ services:
       retries: 3
       start_period: 900s
     depends_on:
+      certificates:
+        condition: service_completed_successfully
       mariadb:
         condition: service_healthy
 
+  tls-proxy:
+    extends: {file: ../services.yaml, service: tls-proxy}
+    environment:
+      RIG_UPSTREAM: steve:8180
+    depends_on:
+      steve:
+        condition: service_healthy
+
   control-adapter:
-    build:
-      context: ../..
-      args:
-        ADAPTER: steve-adapter
+    extends: {file: ../services.yaml, service: control-adapter}
+    command: ["steve-adapter"]
     environment:
       STEVE_URL: http://steve:8180/steve
       STEVE_PASSWORD: rig-only-web
       STEVE_API_PASSWORD: rig-only-api
-    ports:
-      - "8100:8100"
     depends_on:
       steve:
         condition: service_healthy
+
+volumes:
+  tls:

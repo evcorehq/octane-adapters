@@ -88,7 +88,7 @@ func operations() map[string]operation {
 		"ClearChargingProfile": {
 			fields: with(
 				same(connectorID, "chargingProfilePurpose", "stackLevel"),
-				map[string]string{"id": "chargingProfilePk"}),
+				map[string]string{"id": profileKey}),
 			constants: map[string]any{"filterType": "OtherParameters"},
 		},
 		"DataTransfer": simple(same("vendorId", "messageId", "data")),
@@ -109,9 +109,8 @@ func operations() map[string]operation {
 				"log.oldestTimestamp": start,
 				"log.latestTimestamp": stop,
 			})),
-		"InstallCertificate":     simple(same(certType, "certificate")),
-		"RemoteStartTransaction": simple(same(connectorID, idTag)),
-		"RemoteStopTransaction":  simple(same("transactionId")),
+		"InstallCertificate":    simple(same(certType, "certificate")),
+		"RemoteStopTransaction": simple(same("transactionId")),
 		"ReserveNow": simple(with(same(connectorID, idTag),
 			map[string]string{
 				"reservationId": numbered, "expiryDate": expiry,
@@ -153,7 +152,7 @@ func (t *Target) SendCommand(
 		return err
 	}
 
-	body, err := t.commandBody(ctx, action, payload)
+	body, err := t.commandBody(ctx, stationID, action, payload)
 	if err != nil {
 		return err
 	}
@@ -206,6 +205,26 @@ func (t *Target) command(
 // commandBody turns the payload into the body that SteVe takes.
 func (t *Target) commandBody(
 	ctx context.Context,
+	stationID, action string,
+	payload json.RawMessage,
+) (map[string]any, error) {
+	switch action {
+	case "SendLocalList":
+		return localListBody(payload)
+	case "SetChargingProfile":
+		return t.setProfileBody(ctx, payload)
+	case "RemoteStartTransaction":
+		return t.remoteStartBody(ctx, payload)
+	case "DeleteCertificate":
+		return t.deleteCertificateBody(ctx, stationID, payload)
+	default:
+		return t.fieldsBody(ctx, action, payload)
+	}
+}
+
+// fieldsBody turns a payload whose members SteVe knows by other names.
+func (t *Target) fieldsBody(
+	ctx context.Context,
 	action string,
 	payload json.RawMessage,
 ) (map[string]any, error) {
@@ -215,8 +234,6 @@ func (t *Target) commandBody(
 	}
 
 	switch action {
-	case "SendLocalList":
-		return localListBody(payload)
 	case "ReserveNow":
 		err = t.checkParent(ctx, members)
 	case "ChangeConfiguration":
@@ -254,22 +271,32 @@ func (o operation) body(members map[string]any) (map[string]any, error) {
 		}
 	}
 
-	if body["chargingProfilePk"] != nil {
+	if body[profileKey] != nil {
 		body["filterType"] = "ChargingProfileId"
 	}
 
 	return body, checkDates(body)
 }
 
+// soon is the earliest date that the adapter gives SteVe for "now".
+const soon = 5 * time.Second
+
 // checkDates looks for a date that SteVe refuses, because it is not in the
-// future.
+// future. A download or an installation that is due starts as soon as SteVe
+// allows. A reservation that is over has no such answer.
 func checkDates(body map[string]any) error {
 	for _, field := range []string{retrieveDate, installDate, expiry} {
 		date, err := time.Parse(time.RFC3339, fmt.Sprint(body[field]))
-		if err == nil && !date.After(time.Now()) {
+		if err != nil || date.After(time.Now()) {
+			continue
+		}
+
+		if field == expiry {
 			return fmt.Errorf("%w: SteVe takes only a date in the future as %s",
 				control.ErrNotSupported, field)
 		}
+
+		body[field] = time.Now().Add(soon).UTC().Format(time.RFC3339Nano)
 	}
 
 	return nil
@@ -374,9 +401,12 @@ func localListBody(payload json.RawMessage) (map[string]any, error) {
 		return nil, fmt.Errorf("decode the payload: %w", err)
 	}
 
-	if list.UpdateType == "Full" && list.Entries != nil {
-		return nil, fmt.Errorf("%w: SteVe sends all its tags in a Full list",
-			control.ErrNotSupported)
+	// SteVe sends all its tags in a Full list, and takes no names for it.
+	if list.UpdateType == "Full" {
+		return map[string]any{
+			"listVersion": list.ListVersion, "updateType": list.UpdateType,
+			"sendEmptyListWhenFull": list.Entries == nil,
+		}, nil
 	}
 
 	stored, removed := []string{}, []string{}
@@ -391,7 +421,6 @@ func localListBody(payload json.RawMessage) (map[string]any, error) {
 
 	return map[string]any{
 		"listVersion": list.ListVersion, "updateType": list.UpdateType,
-		"sendEmptyListWhenFull": true,
-		"addUpdateList":         stored, "deleteList": removed,
+		"addUpdateList": stored, "deleteList": removed,
 	}, nil
 }

@@ -13,12 +13,11 @@ import (
 )
 
 const (
-	// noSecurity is the security profile of a station without one.
-	noSecurity = 0
-
-	accepted = "Accepted"
+	accepted    = "Accepted"
+	resetAction = "Reset"
 
 	stationsPath = "/stations"
+	securityPath = "/security"
 )
 
 // ErrConfig means that a [Config] is not valid.
@@ -28,6 +27,9 @@ var ErrConfig = errors.New("evserverlite: invalid configuration")
 type Config struct {
 	// HTTPClient sends the requests. Required.
 	HTTPClient *http.Client
+	// CommandDone gets the outcome of each change of a password, which ends
+	// after SendCommand has returned. Required.
+	CommandDone func(stationID, action string, err error)
 	// URL is the address of the server, without /api/v1. Required.
 	URL string
 	// Tenant is the short name of the workspace. It is also in the address for
@@ -47,10 +49,12 @@ type Target struct {
 	cfg Config
 	// token is the access token of the last sign-in.
 	token string
-	mu    sync.Mutex
+	// raising has the stations that get a new network profile.
+	raising sync.Map
+	mu      sync.Mutex
 }
 
-var _ control.Target = (*Target)(nil)
+var _ control.PasswordMaker = (*Target)(nil)
 
 // newStation is a station to create.
 type newStation struct {
@@ -68,13 +72,6 @@ type changedStation struct {
 	Enabled    bool   `json:"enabled"`
 }
 
-// security is the security profile that a station must use.
-type security struct {
-	Profile int `json:"securityProfile"`
-	// SendToStation asks the server to tell the station about it.
-	SendToStation bool `json:"sendToStation"`
-}
-
 // New returns a [Target] for cfg.
 func New(cfg Config) (*Target, error) {
 	base, err := url.Parse(cfg.URL)
@@ -82,8 +79,8 @@ func New(cfg Config) (*Target, error) {
 		return nil, fmt.Errorf("%w: URL is not an absolute URL", ErrConfig)
 	}
 
-	if cfg.HTTPClient == nil || cfg.Tenant == "" || cfg.Email == "" ||
-		cfg.Password == "" {
+	if cfg.HTTPClient == nil || cfg.CommandDone == nil || cfg.Tenant == "" ||
+		cfg.Email == "" || cfg.Password == "" {
 		return nil, fmt.Errorf("%w: a field has no value", ErrConfig)
 	}
 
@@ -91,59 +88,73 @@ func New(cfg Config) (*Target, error) {
 
 	return &Target{
 		Unsupported: control.Unsupported{}, cfg: cfg, token: "",
-		mu: sync.Mutex{},
+		raising: sync.Map{}, mu: sync.Mutex{},
 	}, nil
 }
 
-// RegisterStation creates the station, or changes it when it exists. The server
-// then accepts its BootNotification, and asks it for no password.
+// RegisterStation is [Target.RegisterStationPassword] without the password.
 func (t *Target) RegisterStation(
 	ctx context.Context,
 	stationID string,
 	station control.Station,
 ) error {
+	_, err := t.RegisterStationPassword(ctx, stationID, station)
+
+	return err
+}
+
+// RegisterStationPassword creates the station anew, so nothing of an earlier
+// one is left. The server makes a password for each station. It is returned
+// when the station must have one.
+//
+// The server compares the commonName of a client certificate with the identity
+// of the station, so the serial number and the organization have no place.
+func (t *Target) RegisterStationPassword(
+	ctx context.Context,
+	stationID string,
+	station control.Station,
+) (string, error) {
 	if station.OCPPVersion == control.Version21 {
-		return fmt.Errorf("%w: the server has no OCPP 2.1",
+		return "", fmt.Errorf("%w: the server has no OCPP 2.1",
 			control.ErrNotSupported)
 	}
 
-	if station.SecurityProfile != noSecurity ||
-		station.BasicAuthPassword != nil ||
-		station.SerialNumber != "" || station.OrganizationName != "" {
-		return fmt.Errorf("%w: the server makes the password of a station",
-			control.ErrNotSupported)
-	}
-
-	err := t.send(ctx, http.MethodPost, stationsPath, newStation{
+	secret, err := t.create(ctx, newStation{
 		ID: stationID, Name: stationID, Protocol: station.OCPPVersion,
-	}, nil)
-	if err != nil && !errors.Is(err, errConflict) {
-		return err
+	})
+	if err != nil {
+		return "", err
 	}
+
+	t.raising.Delete(stationID)
 
 	err = t.change(ctx, stationID, changedStation{
 		Name: stationID, Protocol: station.OCPPVersion, BootPolicy: accepted,
 		Enabled: true,
 	})
 	if err != nil {
-		return err
+		return "", err
 	}
 
-	return t.send(ctx, http.MethodPut, stationPath(stationID)+"/security",
-		security{Profile: noSecurity, SendToStation: false}, nil)
+	err = t.send(ctx, http.MethodPut, stationPath(stationID)+securityPath,
+		security{
+			Slot: nil, Interface: "", Profile: station.SecurityProfile,
+			SendToStation: false,
+		}, nil)
+	if err != nil || station.BasicAuthPassword == nil {
+		return "", err
+	}
+
+	return passwordForm(station.OCPPVersion, secret), nil
 }
 
-// SetBootNotification sets the boot policy of the station.
+// SetBootNotification sets the boot policy of the station. The server answers
+// with the interval of its settings, so the interval of answer has no place.
 func (t *Target) SetBootNotification(
 	ctx context.Context,
 	stationID string,
 	answer control.BootNotification,
 ) error {
-	if answer.Interval != nil {
-		return fmt.Errorf("%w: the server sends a ChangeConfiguration for a "+
-			"new interval", control.ErrNotSupported)
-	}
-
 	return t.change(ctx, stationID, changedStation{
 		Name: stationID, Protocol: "", BootPolicy: answer.Status.String(),
 		Enabled: true,
@@ -172,4 +183,27 @@ func unknownStation(err error) error {
 // stationPath returns the address of a station in the API.
 func stationPath(stationID string) string {
 	return stationsPath + "/" + url.PathEscape(stationID)
+}
+
+// create creates the station, and returns its password. It deletes a station
+// with the same identity first.
+func (t *Target) create(
+	ctx context.Context,
+	station newStation,
+) (string, error) {
+	var answer provisioned
+
+	err := t.send(ctx, http.MethodPost, stationsPath, station, &answer)
+	if !errors.Is(err, errConflict) {
+		return answer.Secret, err
+	}
+
+	err = t.send(ctx, http.MethodDelete, stationPath(station.ID), nil, nil)
+	if err != nil {
+		return "", err
+	}
+
+	err = t.send(ctx, http.MethodPost, stationsPath, station, &answer)
+
+	return answer.Secret, err
 }

@@ -4,24 +4,29 @@
 # Nothing of it is copied into this repository or changed. It is under the MIT
 # License.
 #
-# Ports on the host:
-#   8080  web pages, API (the control adapter calls it) and OCPP-J WebSocket for
-#         OCPP 1.6, security profile 0
-#   8100  control adapter (Octane control contract, version 1)
+# Endpoint of the CSMS:
+#   nano-csms:8080  web pages, API (the control adapter calls it) and OCPP-J
+#                   WebSocket for OCPP 1.6
 #
-# nano-csms accepts each station and each id token. Octane skips the stories
-# with another answer to a known id token, and the ones with a security profile.
+# nano-csms accepts each station and each id token. Its README says that it does
+# not support TLS, and it has no passwords. So it has security profile 0 only.
 #
 # `rig/run.sh nanocsms` starts it and runs stories.
 
 name: rig-nanocsms
 
 services:
+  certificates:
+    extends: {file: ../services.yaml, service: certificates}
+
+  octane:
+    extends: {file: ../services.yaml, service: octane}
+    env_file: rig.env
+
   nano-csms:
+    image: octane-rig/nano-csms:cc53023
     build:
       context: https://github.com/starepravo/nano-csms.git#cc53023d0325877910a640dc8c5f0558db86bd65
-    ports:
-      - "8080:8080"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/state?log=0"]
       interval: 2s
@@ -29,14 +34,13 @@ services:
       retries: 30
 
   control-adapter:
-    build:
-      context: ../..
-      args:
-        ADAPTER: nanocsms-adapter
+    extends: {file: ../services.yaml, service: control-adapter}
+    command: ["nanocsms-adapter"]
     environment:
       NANOCSMS_URL: http://nano-csms:8080
-    ports:
-      - "8100:8100"
     depends_on:
       nano-csms:
         condition: service_healthy
+
+volumes:
+  tls:

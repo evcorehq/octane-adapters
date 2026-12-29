@@ -1,6 +1,7 @@
 package codetics
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/evcorehq/octaneadapters/control"
@@ -33,7 +35,7 @@ type Config struct {
 	// APIToken is API_TOKEN of the CSMS. Empty: the API needs no token.
 	APIToken string
 	// CostMode is how each station shows the cost: None, Central or Local.
-	// Empty: the CSMS decides.
+	// Empty: Central, and Local for a station that gets a tariff.
 	CostMode string
 }
 
@@ -45,7 +47,9 @@ type Target struct {
 	// changed holds each station that got a command for its settings since its
 	// registration. The key is the id of the station.
 	changed sync.Map
-	cfg     Config
+	// last holds the id of the station that registered last.
+	last atomic.Value
+	cfg  Config
 }
 
 var _ control.Target = (*Target)(nil)
@@ -82,7 +86,8 @@ func New(cfg Config) (*Target, error) {
 	cfg.APIURL = strings.TrimSuffix(cfg.APIURL, "/")
 
 	return &Target{
-		Unsupported: control.Unsupported{}, changed: sync.Map{}, cfg: cfg,
+		Unsupported: control.Unsupported{}, changed: sync.Map{},
+		last: atomic.Value{}, cfg: cfg,
 	}, nil
 }
 
@@ -93,20 +98,21 @@ func New(cfg Config) (*Target, error) {
 // remembers those settings, but the station that registers has its first ones
 // again. No other call makes the CSMS forget them, and it refuses a station
 // that connects without the password of an earlier SetNetworkProfile.
+//
+// The CSMS has one organization for all stations (OCPP_CSO_NAME), and compares
+// the commonName of a client certificate with the identity of the station. So
+// the organization and the serial number have no place.
 func (t *Target) RegisterStation(
 	ctx context.Context,
 	stationID string,
 	wanted control.Station,
 ) error {
-	if wanted.SerialNumber != "" || wanted.OrganizationName != "" {
-		return fmt.Errorf(
-			"%w: the serial number or the organization of a station",
-			control.ErrNotSupported)
-	}
+	t.last.Store(stationID)
 
 	body := station{
 		Identity: stationID, Name: stationID, BootPolicy: "Accepted",
-		CostMode: t.cfg.CostMode, AllowedVersions: []string{wanted.OCPPVersion},
+		CostMode:        cmp.Or(t.cfg.CostMode, costCentral),
+		AllowedVersions: []string{wanted.OCPPVersion},
 		SecurityProfile: wanted.SecurityProfile,
 	}
 
@@ -129,21 +135,24 @@ func (t *Target) RegisterStation(
 		secret = password{Text: nil, Hex: wanted.BasicAuthPassword}
 	}
 
-	return t.send(ctx, http.MethodPut,
+	err = t.send(ctx, http.MethodPut,
 		stationPath(stationID)+"/password", secret, nil)
+	if err != nil || body.CostMode != costCentral ||
+		wanted.OCPPVersion == control.Version16 {
+		return err
+	}
+
+	return t.setDefaultTariff(ctx, stationID)
 }
 
-// SetBootNotification sets the status that the CSMS answers with.
+// SetBootNotification sets the status that the CSMS answers with. The CSMS
+// sends each station the interval of its settings, so the interval of answer
+// has no place.
 func (t *Target) SetBootNotification(
 	ctx context.Context,
 	stationID string,
 	answer control.BootNotification,
 ) error {
-	if answer.Interval != nil {
-		return fmt.Errorf("%w: the interval of one station",
-			control.ErrNotSupported)
-	}
-
 	return t.send(ctx, http.MethodPatch, stationPath(stationID),
 		map[string]string{"boot_policy": string(answer.Status)}, nil)
 }
@@ -160,12 +169,28 @@ func (t *Target) SendCommand(
 	switch action {
 	case "ChangeConfiguration", "SetNetworkProfile", "SetVariables":
 		t.changed.Store(stationID, true)
+	case "SetDefaultTariff":
+		// The station calculates the cost.
+		err := t.setCostMode(ctx, stationID, costLocal)
+		if err != nil {
+			return err
+		}
 	default:
 	}
 
+	return t.command(ctx, stationID, action, path, payload)
+}
+
+// command sends a request that makes the CSMS send action to the station. The
+// CSMS answers after the station.
+func (t *Target) command(
+	ctx context.Context,
+	stationID, action, path string,
+	body any,
+) error {
 	err := control.InBackground(ctx, commandWait,
 		func(ctx context.Context) error {
-			return t.send(ctx, http.MethodPost, path, payload, nil)
+			return t.send(ctx, http.MethodPost, path, body, nil)
 		},
 		func(err error) { t.cfg.CommandDone(stationID, action, err) },
 	)
@@ -195,4 +220,29 @@ func (t *Target) forgetSettings(ctx context.Context, stationID string) error {
 // stationPath returns the address of a station in the API.
 func stationPath(stationID string) string {
 	return "/stations/" + url.PathEscape(stationID)
+}
+
+// defaultTariff is what the CSMS calculates the cost with. Without a tariff a
+// transaction has no cost for the CSMS.
+const defaultTariff = "octane-default"
+
+// setDefaultTariff gives the station a tariff. The CSMS keeps it to itself,
+// because it calculates the cost at this station.
+func (t *Target) setDefaultTariff(ctx context.Context, stationID string) error {
+	tariff := json.RawMessage(`{"tariffId":"` + defaultTariff + `",` +
+		`"currency":"EUR","energy":{"prices":[{"priceKwh":0.25}]}}`)
+
+	err := t.send(
+		ctx, http.MethodPut, "/tariffs/"+defaultTariff, tariff, nil)
+	if err != nil {
+		return fmt.Errorf("store the default tariff: %w", err)
+	}
+
+	err = t.send(ctx, http.MethodPost, stationPath(stationID)+"/tariffs",
+		map[string]string{"tariff_id": defaultTariff}, nil)
+	if err != nil {
+		return fmt.Errorf("set the default tariff: %w", err)
+	}
+
+	return nil
 }

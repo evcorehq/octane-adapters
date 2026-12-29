@@ -23,7 +23,12 @@ import (
 )
 
 const (
-	stationID   = "CP&01"
+	stationID  = "CP&01"
+	reserveNow = "ReserveNow"
+	noObject   = `[]`
+
+	purposeField = "chargingProfilePurpose"
+
 	user        = "admin"
 	password    = "web-password"
 	apiPassword = "api-password"
@@ -52,7 +57,7 @@ const (
 	none                = 0
 	profile1            = 1
 	oneResult           = 1
-	oneTransaction      = "1"
+	eachTransaction     = "-1"
 	idTagField          = "idTag"
 	otherTag            = "A"
 	waitForCommand      = 10 * time.Second
@@ -86,6 +91,10 @@ type fakeSteve struct {
 	tags     map[int]map[string]any
 	// commands holds the body of each operation, by the action.
 	commands map[string]map[string]any
+	// profiles are the stored charging profiles.
+	profiles []url.Values
+	// installed is the page with the certificates of a station.
+	installed string
 	// answer is what each operation answers. Empty: a success.
 	answer string
 	// hold delays the answer of each operation until it is closed.
@@ -109,6 +118,13 @@ func (f *fakeSteve) ServeHTTP(writer http.ResponseWriter, req *http.Request) {
 		f.signIn(writer, req)
 	case !f.signedIn:
 		http.Redirect(writer, req, "/steve/manager/signin", http.StatusFound)
+	case path == "/manager/chargingProfiles/add" &&
+		req.Method == http.MethodPost:
+		f.storeProfile(writer, req)
+	case path == "/manager/chargingProfiles/query":
+		f.findProfile(writer, req.URL.Query().Get("description"))
+	case path == "/manager/certificates/installed":
+		_, _ = writer.Write([]byte(f.installed))
 	case req.Method == http.MethodPost:
 		f.store(writer, req, path)
 	default:
@@ -293,6 +309,7 @@ func start(t *testing.T) (*fakeSteve, steve.Config) {
 
 	fake := &fakeSteve{
 		stations: map[int]url.Values{}, tags: map[int]map[string]any{},
+		profiles: nil, installed: "",
 		commands: map[string]map[string]any{}, answer: "", hold: nil,
 		signIns: none, signedIn: false, status: none,
 		mu: sync.Mutex{},
@@ -386,9 +403,8 @@ func TestTarget_RegisterStation(t *testing.T) {
 func TestTarget_RegisterStation_Errors(t *testing.T) {
 	t.Parallel()
 
-	version201, serial := station(none, nil), station(none, nil)
+	version201 := station(none, nil)
 	version201.OCPPVersion = control.Version201
-	serial.SerialNumber = "1"
 
 	noText, notHex, short := "00ff", "secret", "73686f7274"
 
@@ -398,10 +414,6 @@ func TestTarget_RegisterStation_Errors(t *testing.T) {
 	}{
 		"OCPP 2.0.1": {
 			control.ErrNotSupported, version201,
-		},
-		"serial number": {
-			control.ErrNotSupported,
-			serial,
 		},
 		"binary password": {
 			control.ErrNotSupported,
@@ -481,9 +493,9 @@ func TestTarget_ProvisionIDToken(t *testing.T) {
 		field, want string
 		token       control.IDToken
 	}{
-		{maxTransactions, oneTransaction, idToken(accepted, "", nil)},
+		{maxTransactions, eachTransaction, idToken(accepted, "", nil)},
 		{maxTransactions, "0", idToken("Blocked", "", nil)},
-		{maxTransactions, oneTransaction, idToken(expired, "", nil)},
+		{maxTransactions, eachTransaction, idToken(expired, "", nil)},
 		{"expired", "true", idToken(expired, "", nil)},
 		{"expiryDate", "2030-01-01T00:00:00Z", idToken(accepted, "", date(t))},
 		{"expiryDate", "<nil>", idToken(accepted, group, nil)},
@@ -594,22 +606,21 @@ func commandCases() []commandCase {
 			`{"logType":"SecurityLog","location":"ftp://a"}`,
 		},
 		{
-			"ReserveNow", `{"connectorId":1,"idTag":"TAG1","reservationId":3,
+			reserveNow, `{"connectorId":1,"idTag":"TAG1","reservationId":3,
 				"parentIdTag":"group","expiryDate":"2030-01-01T00:00:00Z"}`,
 			`{"connectorId":1,"idTag":"TAG1","expiry":"2030-01-01T00:00:00Z"}`,
 		},
 		{
 			localList, `{"listVersion":2,"updateType":"Full"}`,
-			`{"listVersion":2,"updateType":"Full","addUpdateList":[],
-				"deleteList":[],"sendEmptyListWhenFull":true}`,
+			`{"listVersion":2,"updateType":"Full",
+				"sendEmptyListWhenFull":true}`,
 		},
 		{
 			localList, `{"listVersion":3,"updateType":"Differential",
 				"localAuthorizationList":[{"idTag":"A"},
 				{"idTag":"B","idTagInfo":{"status":"Accepted"}}]}`,
 			`{"listVersion":3,"updateType":"Differential",
-				"addUpdateList":["B"],"deleteList":["A"],
-				"sendEmptyListWhenFull":true}`,
+				"addUpdateList":["B"],"deleteList":["A"]}`,
 		},
 		{
 			"SignedUpdateFirmware", `{"requestId":1,"retries":2,"firmware":{
@@ -650,16 +661,11 @@ func TestTarget_SendCommand_NotSupported(t *testing.T) {
 	fake, target := registered(t)
 
 	for _, test := range []struct{ action, payload string }{
-		{"SetChargingProfile", `{"connectorId":1}`},
-		{"DeleteCertificate", `{"certificateHashData":{}}`},
-		{"UpdateFirmware", `{"retrieveDate":"2020-01-01T00:00:00Z"}`},
-		{"RemoteStartTransaction", `{"idTag":"A","chargingProfile":{"a":1}}`},
-		{"ReserveNow", `{"idTag":"A","parentIdTag":"B"}`},
+		{"CertificateSigned", `{"certificateChain":"A"}`},
+		{"ClearCache", `{"other":1}`},
+		{reserveNow, `{"idTag":"A","expiryDate":"2020-01-01T00:00:00Z"}`},
+		{reserveNow, `{"idTag":"A","parentIdTag":"B"}`},
 		{configure, `{"key":"AuthorizationKey","value":"00"}`},
-		{
-			localList, `{"updateType":"Full",
-				"localAuthorizationList":[{"idTag":"A"}]}`,
-		},
 	} {
 		err := target.SendCommand(
 			t.Context(), stationID, test.action, json.RawMessage(test.payload))

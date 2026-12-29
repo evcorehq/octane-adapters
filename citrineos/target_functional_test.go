@@ -583,6 +583,7 @@ func TestSendCommandErrors(t *testing.T) {
 
 	for _, test := range commandCases() {
 		fake := newFake()
+		fake.stations[stationID] = firstRowID
 		fake.restBody = test.body
 		fake.restStatus = test.status
 		target := newTarget(t, fake)

@@ -6,13 +6,14 @@
 #
 # Test credentials only. Never put real credentials in this file.
 #
-# Ports on the host:
-#   8080  REST API (the control adapter calls it) and OCPP-J WebSocket for OCPP
-#         1.6 and 2.0.1, security profile 0
-#   8100  control adapter (Octane control contract, version 1)
+# Endpoints of the CSMS:
+#   http://ev-server:8080  REST API (the control adapter calls it)
+#   ws://ev-server:8080    OCPP-J WebSocket, security profiles 0 and 1
+#   wss://csms:9443        the same through a TLS proxy, security profiles 2 and 3
 #
-# The server makes the password of a station itself, so Octane skips the stories
-# with a security profile.
+# The guide of the server for wss:// puts nginx or Caddy in front, and says that
+# Caddy has no cipher suites with RSA key exchange, which the OCPP 1.6 Security
+# Whitepaper requires. So this is nginx.
 #
 # `rig/run.sh evserverlite` starts it and runs stories. The first build compiles
 # the server, which takes some minutes.
@@ -20,6 +21,16 @@
 name: rig-evserverlite
 
 services:
+  certificates:
+    extends: {file: ../services.yaml, service: certificates}
+
+  octane:
+    extends: {file: ../services.yaml, service: octane}
+    env_file: rig.env
+
+  lab:
+    extends: {file: ../services.yaml, service: lab}
+
   postgres:
     image: postgres:18-alpine
     environment:
@@ -33,6 +44,7 @@ services:
       retries: 30
 
   ev-server:
+    image: octane-rig/ev-server-lite:5f34f4c
     build:
       context: https://github.com/codetics-software/ev-server-lite.git#5f34f4c3a6ee435379f509ab95754cd971bb986d:ev-server
     environment:
@@ -43,12 +55,40 @@ services:
       APP_ENCRYPTION_KEY: cmlnLW9ubHkta2V5LXJpZy1vbmx5LWtleS0xMjM0NTY=
       BOOTSTRAP_EMAIL: rig@example.com
       BOOTSTRAP_PASSWORD: rig-only-password
-      BOOTSTRAP_TENANT: octane
+      # The address of a station ends with the name of the workspace. With this
+      # name, the server sends the address of the stories in SetNetworkProfile.
+      BOOTSTRAP_TENANT: ocpp
+      OCPP_PUBLIC_URL: wss://csms.example.com
       # Take stations without a password (security profile 0).
       OCPP_ALLOW_UNAUTHENTICATED: "true"
-    ports:
-      - "8080:8080"
+      # The interval of a BootNotification answer: the smallest that the server
+      # has.
+      OCPP_HEARTBEAT_SECONDS: "10"
+      # Only the TLS proxy says that a connection has TLS, and with which client
+      # certificate.
+      OCPP_TRUSTED_PROXIES: 172.30.${RIG_SUBNET:-9}.10/32
+      OCPP_CLIENT_CERT_PROXIES: 172.30.${RIG_SUBNET:-9}.10/32
+      OCPP_CLIENT_CERT_HEADER: X-Client-Cert
+      OCPP_CLIENT_CA: /tls/ca.pem
+      # The server signs new certificates of the stations with this CA. It is not
+      # the one of the first certificates: the server takes a certificate of its
+      # own CA only when it has issued it.
+      OCPP_SIGNING_CA_CERTIFICATE: /tls/signing-ca.pem
+      OCPP_SIGNING_CA_KEY: /tls/signing-ca.key
+      # Plug and Charge. The lab is the contract service and the OCSP responder.
+      OCPP_ISO15118_ENABLED: "true"
+      OCPP_CERTIFICATES_DIR: /tls/iso15118
+      OCPP_ISO15118_CONTRACT_URL: http://lab:8110/pool
+      OCPP_OCSP_ALLOW_PRIVATE: "true"
+    volumes:
+      - tls:/tls:ro
+    networks:
+      default:
+      edge:
+        aliases: [ev-server-edge]
     depends_on:
+      certificates:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
     healthcheck:
@@ -66,18 +106,37 @@ services:
       timeout: 5s
       retries: 60
 
-  control-adapter:
-    build:
-      context: ../..
-      args:
-        ADAPTER: evserverlite-adapter
+  tls-proxy:
+    extends: {file: ../services.yaml, service: tls-proxy}
     environment:
-      EVSERVERLITE_URL: http://ev-server:8080
-      EVSERVERLITE_TENANT: octane
-      EVSERVERLITE_EMAIL: rig@example.com
-      EVSERVERLITE_PASSWORD: rig-only-password
-    ports:
-      - "8100:8100"
+      # The name on the network "edge", so that the server sees the proxy with
+      # its fixed address.
+      RIG_UPSTREAM: ev-server-edge:8080
+    networks:
+      edge:
+        ipv4_address: 172.30.${RIG_SUBNET:-9}.10
     depends_on:
       ev-server:
         condition: service_healthy
+
+  control-adapter:
+    extends: {file: ../services.yaml, service: control-adapter}
+    command: ["evserverlite-adapter"]
+    environment:
+      EVSERVERLITE_URL: http://ev-server:8080
+      EVSERVERLITE_TENANT: ocpp
+      EVSERVERLITE_EMAIL: rig@example.com
+      EVSERVERLITE_PASSWORD: rig-only-password
+    depends_on:
+      ev-server:
+        condition: service_healthy
+
+networks:
+  # The proxy has a fixed address here, for the settings of the server.
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.${RIG_SUBNET:-9}.0/24
+
+volumes:
+  tls:

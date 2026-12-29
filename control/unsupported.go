@@ -6,6 +6,23 @@ import (
 	"fmt"
 )
 
+// PasswordMaker is a [Target] for a CSMS that makes the password of a station
+// itself. The handler of [NewHandler] calls it in place of RegisterStation, and
+// gives the password to Octane.
+type PasswordMaker interface {
+	Target
+
+	// RegisterStationPassword does what RegisterStation does, and returns the
+	// password that the CSMS made in place of the BasicAuthPassword of station,
+	// in the same form. It returns an empty text when the station has the
+	// password of the request, or none.
+	RegisterStationPassword(
+		ctx context.Context,
+		stationID string,
+		station Station,
+	) (string, error)
+}
+
 // Unsupported is a [Target] that supports nothing: each method returns
 // [ErrNotSupported], and Octane then skips the stories that need the
 // operation. Embed it in your own Target and write only the methods that your

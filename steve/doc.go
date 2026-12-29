@@ -12,7 +12,24 @@
 //     may have one. An Invalid tag is deleted, and SteVe deletes its
 //     transactions too. A group is the parent tag, which [Target] makes when
 //     it is absent.
-//   - Ask the CSMS to send a command: POST /api/v1/operations/{action}.
+//   - Ask the CSMS to send a command: POST /api/v1/operations/{action}. SteVe
+//     sends stored charging profiles only, so the adapter stores the one of the
+//     request first, with the form of the page /manager/chargingProfiles/add.
+//     It finds the certificate of DeleteCertificate on the page
+//     /manager/certificates/installed.
+//
+// SteVe changes some requests, and a story reads the result on the wire:
+//
+//   - A charging profile has the number of SteVe as its chargingProfileId, and
+//     its times have no seconds. A TxProfile has no validity. Another profile
+//     is valid one minute before its schedule starts.
+//   - SendLocalList of type Full has all tags of SteVe, or none.
+//   - UpdateFirmware and SignedUpdateFirmware that start at once start after
+//     5 seconds, because SteVe takes only a date in the future.
+//
+// SteVe learns the serial number and the CPO name of a station from the station
+// only, so the adapter ignores the ones of a registration. SteVe compares them
+// with the client certificate, unless its setting octt-quirks-enabled is on.
 //
 // SteVe numbers some requests itself: the reservationId of ReserveNow, and the
 // requestId of GetLog and SignedUpdateFirmware. It sends its own number in
@@ -23,18 +40,11 @@
 //
 //   - Set the BootNotification answer. SteVe has one interval for all
 //     stations.
-//   - Security profile 3. SteVe learns the serial number and the CPO name
-//     from the station only.
 //   - A password that is not text of printable ASCII characters.
 //   - An id token with other characters than letters, digits and .:_#-, and an
 //     Expired one with a date.
-//   - SetChargingProfile, and RemoteStartTransaction with a charging profile.
-//     SteVe sends stored profiles only. It stores their times without seconds,
-//     and refuses a schedule that starts when the profile gets valid.
-//   - SendLocalList of type Full with entries. SteVe sends all its tags then.
-//   - DeleteCertificate and CertificateSigned.
-//   - A date that is not in the future, such as "now" as the retrieveDate of
-//     UpdateFirmware.
+//   - CertificateSigned. SteVe sends it after a SignCertificate.
+//   - ReserveNow with an expiryDate that is over.
 //
 // SteVe stores the id token of each StartTransaction, also an unknown one. It
 // answers Invalid for that token the first time, and Blocked after that. So
