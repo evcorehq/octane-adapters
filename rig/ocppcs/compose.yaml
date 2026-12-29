@@ -18,6 +18,9 @@ services:
   certificates:
     extends: {file: ../services.yaml, service: certificates}
 
+  lab:
+    extends: {file: ../services.yaml, service: lab}
+
   octane:
     extends: {file: ../services.yaml, service: octane}
     env_file: rig.env
