@@ -14,10 +14,11 @@ import (
 )
 
 const (
-	addEVSE   = "POST /v1/stations/sta_1/evses"
-	postPaid  = "POST /v1/ad-hoc-payments"
-	checkCode = "POST /v1/portal/guest/qr/validate"
-	block     = "DELETE /v1/stations/sta_1"
+	refusedCode = `{"valid":false}`
+	addEVSE     = "POST /v1/stations/sta_1/evses"
+	postPaid    = "POST /v1/ad-hoc-payments"
+	checkCode   = "POST /v1/portal/guest/qr/validate"
+	block       = "DELETE /v1/stations/sta_1"
 
 	evse      = 1
 	oneMinute = 60
@@ -124,11 +125,11 @@ func TestScanFaultyQRCode(t *testing.T) {
 		fault, body, route string
 	}{
 		{
-			nil, control.QRCodeFaultWrongTOTP, `{"valid":false}`,
+			nil, control.QRCodeFaultWrongTOTP, refusedCode,
 			"/qr/CP01/1/wrongcode/1",
 		},
 		{
-			nil, control.QRCodeFaultNoStation, `{"valid":false}`,
+			nil, control.QRCodeFaultNoStation, refusedCode,
 			"/qr/1/wrongcode/1",
 		},
 		{
@@ -285,7 +286,7 @@ func TestScanFaultyQRCodeAddress(t *testing.T) {
 	t.Parallel()
 
 	target, csms := newTarget(t, map[string]answer{
-		checkCode: ok(`{"valid":false}`),
+		checkCode: ok(refusedCode),
 	})
 
 	err := target.ScanQRCode(
