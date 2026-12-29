@@ -5,11 +5,46 @@ package csms_test
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/evcorehq/octaneadapters/control"
 	"github.com/evcorehq/octaneadapters/internal/csms"
 )
+
+// FuzzDecodeKnown decodes any text. What it takes gives the same value when it
+// is written and read again.
+func FuzzDecodeKnown(f *testing.F) {
+	for _, seed := range []string{
+		`{"known":1}`, `{"known":1,"other":2}`, `{"known":"1"}`, `{}`,
+		`[]`, `null`, `{"known":`, ``,
+	} {
+		f.Add(seed)
+	}
+
+	f.Fuzz(checkDecodeKnown)
+}
+
+type object struct {
+	Text  *string `json:"text"`
+	Known int     `json:"known"`
+}
+
+func checkDecodeKnown(t *testing.T, text string) {
+	var got, again object
+
+	err := csms.DecodeKnown(json.RawMessage(text), &got)
+	if errors.Is(err, control.ErrNotSupported) {
+		return
+	}
+
+	written, writeErr := json.Marshal(got)
+
+	err = errors.Join(err, writeErr, csms.DecodeKnown(written, &again))
+	if err != nil || !reflect.DeepEqual(got, again) {
+		t.Errorf("%s: %+v, then %+v, %v", text, got, again, err)
+	}
+}
 
 func TestDecodeKnown(t *testing.T) {
 	t.Parallel()
