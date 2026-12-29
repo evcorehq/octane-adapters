@@ -52,6 +52,8 @@ every piece can be used alone, by any project.
 | [cmd/dallmann-adapter/](cmd/dallmann-adapter/main.go) | The control adapter program for OCPP.Core |
 | [evtivity/](evtivity/doc.go) | The EVtivity CSMS 0.1.56 target, through its public REST API |
 | [cmd/evtivity-adapter/](cmd/evtivity-adapter/main.go) | The control adapter program for EVtivity |
+| [homeassistant/](homeassistant/doc.go) | The Home Assistant target, for its OCPP integration, through its REST API |
+| [cmd/homeassistant-adapter/](cmd/homeassistant-adapter/main.go) | The control adapter program for Home Assistant |
 | [iobroker/](iobroker/doc.go) | The ioBroker.ocpp target, through the states of ioBroker |
 | [cmd/iobroker-adapter/](cmd/iobroker-adapter/main.go) | The control adapter program for ioBroker.ocpp |
 | [ocppcs/](ocppcs/doc.go) | The OCPP CS target, through its REST API |
@@ -103,8 +105,8 @@ docker run --publish 127.0.0.1:8100:8100 \
 
 The images are `citrineos-adapter`, `evtivity-adapter` and `steve-adapter`,
 `codetics-adapter` from v0.2.0 on, and `lab` from v0.3.0 on. The next release
-adds `dallmann-adapter`, `iobroker-adapter`, `ocppcs-adapter`, `opencpo-adapter`
-and `savekar-adapter`.
+adds `dallmann-adapter`, `homeassistant-adapter`, `iobroker-adapter`,
+`ocppcs-adapter`, `opencpo-adapter` and `savekar-adapter`.
 
 Each program lists its settings, such as
 [citrineos-adapter](cmd/citrineos-adapter/main.go). When you
@@ -144,6 +146,7 @@ your CSMS.
 | [CitrineOS](https://github.com/citrineos) | v2.1.0 | 1.6, 2.0.1, 2.1 | [citrineos/](citrineos/doc.go) | Alexis Sánchez |
 | [Codetics OCPP](https://github.com/codetics-software/codetics-ocpp-rust) | 1.0.0 | 1.6, 2.0.1, 2.1 | [codetics/](codetics/doc.go) | Alexis Sánchez |
 | [EVtivity](https://github.com/EVtivity/evtivity-csms) | 0.1.56 | 1.6, 2.0.1, 2.1 | [evtivity/](evtivity/doc.go) | Alexis Sánchez |
+| [Home Assistant OCPP](https://github.com/lbbrhzn/ocpp) | 0.15.1 | 1.6, 2.0.1, 2.1 | [homeassistant/](homeassistant/doc.go) | Alexis Sánchez |
 | [ioBroker.ocpp](https://github.com/iobroker-community-adapters/ioBroker.ocpp) | 1.1.0 | 1.6 | [iobroker/](iobroker/doc.go) | Alexis Sánchez |
 | [OCPP CS](https://github.com/apostoldevel/ocpp-cs) | image of 2026-03-15 | 1.6, 2.0.1 | [ocppcs/](ocppcs/doc.go) | Alexis Sánchez |
 | [OCPP.Core](https://github.com/dallmann-consulting/OCPP.Core) | 1.10.0 | 1.6, 2.0.1, 2.1 | [dallmann/](dallmann/doc.go) | Alexis Sánchez |

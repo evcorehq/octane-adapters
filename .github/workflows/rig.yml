@@ -12,6 +12,7 @@ on:
       - "control/**"
       - "dallmann/**"
       - "evtivity/**"
+      - "homeassistant/**"
       - "iobroker/**"
       - "ocppcs/**"
       - "opencpo/**"
@@ -42,6 +43,7 @@ jobs:
           - codetics
           - dallmann
           - evtivity
+          - homeassistant
           - iobroker
           - ocppcs
           - opencpo

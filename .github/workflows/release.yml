@@ -86,6 +86,7 @@ jobs:
           - codetics-adapter
           - dallmann-adapter
           - evtivity-adapter
+          - homeassistant-adapter
           - iobroker-adapter
           - lab
           - ocppcs-adapter

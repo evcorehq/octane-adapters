@@ -17,6 +17,7 @@
 //     [github.com/evcorehq/octaneadapters/codetics],
 //     [github.com/evcorehq/octaneadapters/dallmann],
 //     [github.com/evcorehq/octaneadapters/evtivity],
+//     [github.com/evcorehq/octaneadapters/homeassistant],
 //     [github.com/evcorehq/octaneadapters/iobroker],
 //     [github.com/evcorehq/octaneadapters/ocppcs],
 //     [github.com/evcorehq/octaneadapters/opencpo],

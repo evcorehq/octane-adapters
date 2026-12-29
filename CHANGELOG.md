@@ -10,6 +10,10 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- An adapter for the [OCPP integration](https://github.com/lbbrhzn/ocpp) of Home
+  Assistant, for OCPP 1.6, 2.0.1 and 2.1: the package `homeassistant`, the
+  program `cmd/homeassistant-adapter` and `rig/homeassistant`. It uses the REST
+  API of Home Assistant.
 - An adapter for
   [ioBroker.ocpp](https://github.com/iobroker-community-adapters/ioBroker.ocpp),
   for OCPP 1.6: the package `iobroker`, the program `cmd/iobroker-adapter` and
