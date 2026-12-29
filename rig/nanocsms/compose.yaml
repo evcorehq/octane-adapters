@@ -1,6 +1,6 @@
 # nano-csms with its control adapter, for Octane.
 #
-# nano-csms publishes no image, so Docker builds it here from a pinned commit.
+# Docker builds nano-csms here from a pinned commit, so that its version is known.
 # Nothing of it is copied into this repository or changed. It is under the MIT
 # License.
 #
