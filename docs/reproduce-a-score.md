@@ -125,13 +125,13 @@ all stories that count. A CSMS that speaks only OCPP 1.6 reaches 212 at most.
 | EVtivity | 908 | 77/79 | 215/226 | 273/305 |
 | CitrineOS | 794 | 58/79 | 222/226 | 244/305 |
 | EV Supervision Lite | 542 | 77/79 | 215/226 | - |
-| SteVe | 211 | 76/79 | - | - |
+| SteVe | 211 | 77/79 | - | - |
 | Eveys | 188 | 71/79 | - | - |
 | OCPP CS | 146 | 55/79 | 27/226 | - |
 | OpenCPO Core | 139 | 64/79 | 0/226 | - |
 | nano-csms | 123 | 60/79 | - | - |
 
-Measured on 2026-12-29 with the setup above. Four things differ from a run of
+Measured on 2026-12-29 with the setup above. Five things differ from a run of
 `rig/run.sh` today:
 
 - The machine could not build images, so these were put together from the same
@@ -139,11 +139,12 @@ Measured on 2026-12-29 with the setup above. Four things differ from a run of
   that for each CSMS and runs a few stories, which pass.
 - Some versions of a CSMS ran again after a last fix of the setup, and the others
   did not.
-- CitrineOS ran with Octane from the branch that became the commit of
-  [rig/octane.commit](../rig/octane.commit). The other CSMSs ran with the older
-  commit `47ddc18`, whose stations do not report their charging profiles by
-  themselves. Codetics OCPP, EVtivity, EV Supervision Lite, SteVe and Eveys ran
-  once more with the new one, and lost no other story.
+- CitrineOS ran with Octane from the branch that became commit `9d56364`. The
+  other CSMSs ran with the older commit `47ddc18`, whose stations do not report
+  their charging profiles by themselves. Codetics OCPP, EVtivity, EV Supervision
+  Lite, SteVe and Eveys ran once more with the new one, and lost no other story.
+- The story `transaction_remotestop_rejected` changed after these runs, so only
+  that story ran again, three times on each CSMS. They all pass it.
 - The three runs of a CSMS ran at the same time (`RIG_PARALLEL=1`).
 
 The lists below say what each lost story is about. When nothing else is said, the
@@ -320,9 +321,6 @@ reason is in the CSMS.
 - OCPP 1.6, 1 story (`station_subprotocol_negotiated`): it refuses a connection
   that offers only an unknown subprotocol. The specification asks for a
   handshake without a subprotocol, after which the CSMS closes the connection.
-- OCPP 1.6, 1 story (`transaction_remotestop_rejected`): it refuses to stop a
-  transaction that it does not know, so the station cannot reject the command.
-  OCPP allows this check. It costs half a point.
 
 ### Eveys
 
