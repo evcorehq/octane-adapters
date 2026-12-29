@@ -10,8 +10,13 @@ on:
       - "cmd/**"
       - "codetics/**"
       - "control/**"
+      - "dallmann/**"
       - "evtivity/**"
       - "homeassistant/**"
+      - "iobroker/**"
+      - "ocppcs/**"
+      - "opencpo/**"
+      - "savekar/**"
       - "steve/**"
       - "go.mod"
       - "go.sum"
@@ -36,8 +41,13 @@ jobs:
       matrix:
         csms:
           - codetics
+          - dallmann
           - evtivity
           - homeassistant
+          - iobroker
+          - ocppcs
+          - opencpo
+          - savekar
           - steve
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

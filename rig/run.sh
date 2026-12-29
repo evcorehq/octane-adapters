@@ -20,6 +20,8 @@
 #   RIG_TLS_ENDPOINT         OCPP-J endpoint for security profile 2
 #   RIG_CONTROL              address of the adapter
 #                            (default: http://localhost:8100)
+#   RIG_CHECK_STATION        set to 0 to check the adapter without a station
+#                            that connects to the CSMS
 #   RIG_KEEP_UP              set to 1 to leave the CSMS running
 #   OCTANE_STATION_PASSWORD  password of the stations, in hexadecimal form
 #                            (default: a new one for each run)
@@ -101,8 +103,11 @@ for address in "${RIG_ENDPOINT}" "${RIG_CONTROL:=http://localhost:8100}"; do
 done
 
 # 3. Check the adapter, then run the stories.
-"${cache}/bin/octane" adapter check "${RIG_CONTROL}" \
-  --csms-endpoint "${RIG_ENDPOINT}"
+check=(adapter check "${RIG_CONTROL}")
+if [[ "${RIG_CHECK_STATION:-1}" != 0 ]]; then
+  check+=(--csms-endpoint "${RIG_ENDPOINT}")
+fi
+"${cache}/bin/octane" "${check[@]}"
 
 flags=(--csms-endpoint "${RIG_ENDPOINT}" --control-endpoint "${RIG_CONTROL}")
 if [[ -n "${RIG_BASIC_AUTH_ENDPOINT:-}" ]]; then
