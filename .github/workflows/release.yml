@@ -83,13 +83,16 @@ jobs:
       matrix:
         adapter:
           - citrineos-adapter
+          - chargerocpp-adapter
           - codetics-adapter
           - dallmann-adapter
           - eveys-adapter
+          - evserverlite-adapter
           - evtivity-adapter
           - homeassistant-adapter
           - iobroker-adapter
           - lab
+          - nanocsms-adapter
           - ocppcs-adapter
           - ocppmanager-adapter
           - opencpo-adapter

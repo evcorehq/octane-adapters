@@ -15,6 +15,19 @@ with the section names of Conventional Changelog. The project follows
   `rig/eveys`. It is the backend that the gateway asks about stations and id
   tokens too. It sets each BootNotification answer and id token status, and sends
   every command except DeleteCertificate.
+- An adapter for
+  [EV Supervision Lite](https://github.com/codetics-software/ev-server-lite), for
+  OCPP 1.6 and 2.0.1: the package `evserverlite`, the program
+  `cmd/evserverlite-adapter` and `rig/evserverlite`. It sets up stations and id
+  tokens, and sends every command that the server has an API for.
+- An adapter for the CSMS of
+  [Charger-OCPP](https://github.com/Cyb0rg42/Charger-OCPP), for OCPP 1.6: the
+  package `chargerocpp`, the program `cmd/chargerocpp-adapter` and
+  `rig/chargerocpp`. It stores id tokens as RFID cards and sends nine commands.
+- An adapter for [nano-csms](https://github.com/starepravo/nano-csms), for OCPP
+  1.6: the package `nanocsms`, the program `cmd/nanocsms-adapter` and
+  `rig/nanocsms`. It sends every command of OCPP 1.6, without the ones of the
+  Security Whitepaper.
 - An adapter for [OCPP Manager](https://github.com/davbauer/ocpp-manager), for
   OCPP 1.6: the package `ocppmanager`, the program `cmd/ocppmanager-adapter` and
   `rig/ocppmanager`. It registers stations and id tokens, sets the
