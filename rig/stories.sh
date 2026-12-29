@@ -50,9 +50,10 @@ if ! accepts "${endpoint}"; then
   exit 1
 fi
 
-if [[ "${RIG_CHECK:-1}" != 0 ]]; then
+check_mode="$(setting RIG_CHECK)"
+if [[ "${check_mode:-1}" != 0 ]]; then
   check=(adapter check "${control}")
-  [[ "${RIG_CHECK:-1}" == adapter ]] || check+=(--csms-endpoint "${endpoint}")
+  [[ "${check_mode}" == adapter ]] || check+=(--csms-endpoint "${endpoint}")
   octane "${check[@]}"
 fi
 
