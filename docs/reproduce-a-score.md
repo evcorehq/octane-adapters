@@ -138,7 +138,7 @@ Measured on 2026-12-29 with the setup above. Three things differ from a run of
   commits and versions by hand. The compose files build or pull them. CI does
   that for each CSMS and runs a few stories, which pass.
 - Some versions of a CSMS ran again after a last fix of the setup, and the others
-  did not. Octane came from the branch that ends in the commit of
+  did not. Octane came from the branch that became the commit of
   [rig/octane.commit](../rig/octane.commit).
 - The three runs of a CSMS ran at the same time (`RIG_PARALLEL=1`).
 
