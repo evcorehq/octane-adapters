@@ -8,6 +8,13 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Features
+
+- An adapter for the CSMS of [Savekar EV](https://github.com/savekar-ev), for
+  OCPP 1.6: the package `savekar`, the program `cmd/savekar-adapter` and
+  `rig/savekar`. It sets up stations and id tokens, and sends the seven commands
+  that the CSMS has an API for.
+
 ### Documentation
 
 - The README and the guide link the OpenAPI file of the control contract at its

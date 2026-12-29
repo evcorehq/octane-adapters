@@ -50,6 +50,8 @@ every piece can be used alone, by any project.
 | [cmd/codetics-adapter/](cmd/codetics-adapter/main.go) | The control adapter program for Codetics OCPP |
 | [evtivity/](evtivity/doc.go) | The EVtivity CSMS 0.1.56 target, through its public REST API |
 | [cmd/evtivity-adapter/](cmd/evtivity-adapter/main.go) | The control adapter program for EVtivity |
+| [savekar/](savekar/doc.go) | The Savekar EV target, through its REST API |
+| [cmd/savekar-adapter/](cmd/savekar-adapter/main.go) | The control adapter program for Savekar EV |
 | [steve/](steve/doc.go) | The SteVe 3.15.0 target, through its REST API and its web pages |
 | [cmd/steve-adapter/](cmd/steve-adapter/main.go) | The control adapter program for SteVe |
 | [lab/](lab/doc.go), [cmd/lab/](cmd/lab/main.go) | The lab: a contract certificate provider, its OCSP responder, and a log server, for the stories that need them |
@@ -92,7 +94,8 @@ docker run --publish 127.0.0.1:8100:8100 \
 ```
 
 The images are `citrineos-adapter`, `evtivity-adapter` and `steve-adapter`,
-`codetics-adapter` from v0.2.0 on, and `lab` from v0.3.0 on.
+`codetics-adapter` from v0.2.0 on, and `lab` from v0.3.0 on. The next release
+adds `savekar-adapter`.
 
 Each program lists its settings, such as
 [citrineos-adapter](cmd/citrineos-adapter/main.go). When you
@@ -132,6 +135,7 @@ your CSMS.
 | [CitrineOS](https://github.com/citrineos) | v2.1.0 | 1.6, 2.0.1, 2.1 | [citrineos/](citrineos/doc.go) | Alexis Sánchez |
 | [Codetics OCPP](https://github.com/codetics-software/codetics-ocpp-rust) | 1.0.0 | 1.6, 2.0.1, 2.1 | [codetics/](codetics/doc.go) | Alexis Sánchez |
 | [EVtivity](https://github.com/EVtivity/evtivity-csms) | 0.1.56 | 1.6, 2.0.1, 2.1 | [evtivity/](evtivity/doc.go) | Alexis Sánchez |
+| [Savekar EV](https://github.com/savekar-ev/OCPP-1.6-Charging-Point-Management-System) | commit e10d6eb | 1.6 | [savekar/](savekar/doc.go) | Alexis Sánchez |
 | [SteVe](https://github.com/steve-community/steve) | 3.15.0 | 1.6 | [steve/](steve/doc.go) | Alexis Sánchez |
 
 An adapter can also stay in the repository of its author. Open a pull request
