@@ -30,7 +30,7 @@ func (c *Contracts) Responder() http.Handler {
 		body, err := io.ReadAll(
 			http.MaxBytesReader(writer, request.Body, maxRequestBytes))
 		if err != nil {
-			http.Error(writer, "read the request", http.StatusBadRequest)
+			http.Error(writer, errBody, http.StatusBadRequest)
 
 			return
 		}
@@ -42,7 +42,7 @@ func (c *Contracts) Responder() http.Handler {
 			return
 		}
 
-		writer.Header().Set("Content-Type", "application/ocsp-response")
+		writer.Header().Set(headerType, "application/ocsp-response")
 		_, _ = writer.Write(response)
 	})
 }

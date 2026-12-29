@@ -101,7 +101,7 @@ func (t *Target) secured(
 			return true, t.changePassword(ctx, stationID)
 		}
 
-		return t.sentByServer(stationID, cmd), nil
+		return t.takeSentByServer(stationID, cmd), nil
 	case "InstallCertificate":
 		return true, t.installCertificate(ctx, path, cmd)
 	case "DeleteCertificate", "ExtendedTriggerMessage":
@@ -266,9 +266,11 @@ func (t *Target) setNetworkProfile(
 	return err
 }
 
-// sentByServer tells whether the server sends the command by itself, because
-// the station gets a new network profile. A second one would end the change.
-func (t *Target) sentByServer(stationID string, cmd command) bool {
+// takeSentByServer tells whether the server sends the command by itself,
+// because the station gets a new network profile. A second one would end the
+// change. The Reset is the last command of the change, so the adapter sends a
+// later one.
+func (t *Target) takeSentByServer(stationID string, cmd command) bool {
 	_, raising := t.raising.Load(stationID)
 	if !raising {
 		return false

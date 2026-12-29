@@ -314,7 +314,7 @@ func flatten(payload json.RawMessage) (map[string]any, error) {
 
 	err := decoder.Decode(&members)
 	if err != nil {
-		return nil, fmt.Errorf("decode the payload: %w", err)
+		return nil, fmt.Errorf(wrongPayload, err)
 	}
 
 	for name, value := range members {

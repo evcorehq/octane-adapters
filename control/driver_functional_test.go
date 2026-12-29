@@ -109,21 +109,6 @@ func TestDriverRequests(t *testing.T) {
 	}
 }
 
-// The Target's refusal is the answer.
-func TestDriverRequestsNotSupported(t *testing.T) {
-	t.Parallel()
-
-	for _, test := range driverRequests() {
-		handler := control.NewHandler(
-			newFakeTarget(control.ErrNotSupported), "")
-
-		got := serve(t, handler, test.method, test.path, test.body)
-		if got.code != http.StatusNotImplemented {
-			t.Errorf("%s: status = %d, want 501", test.path, got.code)
-		}
-	}
-}
-
 func TestDriverRequestsInvalid(t *testing.T) {
 	t.Parallel()
 

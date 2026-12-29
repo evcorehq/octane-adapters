@@ -85,7 +85,7 @@ func (t *Target) get(ctx context.Context, path string) (string, error) {
 	switch {
 	case err != nil:
 		return "", err
-	case got.signIn():
+	case got.asksSignIn():
 		return "", fmt.Errorf("%w: %w", control.ErrCSMSRefused, errSignedOut)
 	case got.status != http.StatusOK:
 		return "", fmt.Errorf("%w: page %s: HTTP %d",
@@ -120,7 +120,7 @@ func (t *Target) post(
 	switch {
 	case err != nil:
 		return err
-	case got.signIn():
+	case got.asksSignIn():
 		return fmt.Errorf("%w: %w", control.ErrCSMSRefused, errSignedOut)
 	case got.status != http.StatusFound:
 		return fmt.Errorf("%w: page %s: HTTP %d: %s",
@@ -130,8 +130,8 @@ func (t *Target) post(
 	}
 }
 
-// signIn reports whether the answer sends the browser to the sign-in page.
-func (a answer) signIn() bool {
+// asksSignIn reports whether the answer sends the browser to the sign-in page.
+func (a answer) asksSignIn() bool {
 	return strings.Contains(a.location, signInPath)
 }
 

@@ -9,7 +9,7 @@
 //     The form replaces the address and the notes of a known station.
 //   - Provision an id token: GET, POST, PUT, PATCH and DELETE
 //     /api/v1/ocppTags. A Blocked tag may have no transaction, each other one
-//     may have one. An Invalid tag is deleted, and SteVe deletes its
+//     any number. An Invalid tag is deleted, and SteVe deletes its
 //     transactions too. A group is the parent tag, which [Target] makes when
 //     it is absent.
 //   - Ask the CSMS to send a command: POST /api/v1/operations/{action}. SteVe

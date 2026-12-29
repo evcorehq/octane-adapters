@@ -20,14 +20,13 @@ func TestVATNumbers(t *testing.T) {
 			`{"countryCode":"DE","vatNumber":"123456789"}`,
 			`{"countryCode":"DE","vatNumber":"123456789",` +
 				`"name":"Example GmbH",` +
-				`"address":"Example Street 1\n10115 Berlin","valid":true}` +
-				"\n",
+				`"address":"Example Street 1\n10115 Berlin","valid":true}`,
 			http.StatusOK,
 		},
 		"unknown": {
 			`{"countryCode":"12","vatNumber":"3456789"}`,
 			`{"countryCode":"12","vatNumber":"3456789",` +
-				`"name":"---","address":"---","valid":false}` + "\n",
+				`"name":"---","address":"---","valid":false}`,
 			http.StatusOK,
 		},
 		"broken": {"?", "read the VAT number\n", http.StatusBadRequest},

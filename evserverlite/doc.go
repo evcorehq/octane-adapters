@@ -26,12 +26,14 @@
 //     SetNetworkProfile, the new priority and the Reset itself, so the adapter
 //     sends no second ones.
 //
+// The adapter ignores the interval of a BootNotification answer, and the server
+// sends the one of its settings. The server can store another one, but it then
+// also sends a ChangeConfiguration.
+//
 // The server has no API for these steps, so they get
 // [github.com/evcorehq/octaneadapters/control.ErrNotSupported]:
 //
 //   - A station of OCPP 2.1.
-//   - The interval of a BootNotification answer. The server can store one, but
-//     it then also sends a ChangeConfiguration.
 //   - An id token of the types MacAddress and NoAuthorization, one with an
 //     account, or one with a character that the server does not take.
 //   - A change of another setting that has to do with security.

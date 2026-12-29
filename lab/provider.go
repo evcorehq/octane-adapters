@@ -201,7 +201,7 @@ func (c *Contracts) rootCertificates(
 	})
 }
 
-// errBody is the answer to a body that is not the JSON of the request.
+// errBody is the answer to a body that the lab cannot read.
 const errBody = "read the request"
 
 // PoolPath is the path of a contract certificate pool, as Codetics OCPP asks

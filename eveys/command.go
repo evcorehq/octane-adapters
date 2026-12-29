@@ -1,6 +1,7 @@
 package eveys
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -13,18 +14,15 @@ import (
 
 // The names of the API that more than one command has.
 const (
-	connectorID   = "connector_id"
-	idTag         = "id_tag"
-	location      = "location"
-	requestID     = "request_id"
-	retries       = "retries"
-	retryInterval = "retry_interval"
-	certificate   = "certificate_type"
-	message       = "requested_message"
+	connectorID     = "connector_id"
+	idTag           = "id_tag"
+	location        = "location"
+	requestID       = "request_id"
+	retries         = "retries"
+	retryInterval   = "retry_interval"
+	certificateType = "certificate_type"
+	message         = "requested_message"
 )
-
-// none is the length of a name before its first letter.
-const none = 0
 
 // command is a command of the REST API.
 type command struct {
@@ -120,11 +118,11 @@ func certificates() map[string]command {
 	return map[string]command{
 		"CertificateSigned": plain("certificate-signed", "certificate_chain"),
 		"GetInstalledCertificateIds": plain(
-			"get-installed-certificate-ids", certificate),
+			"get-installed-certificate-ids", certificateType),
 		"InstallCertificate": {
 			name: "install-certificate", moved: "",
 			renamed:  map[string]string{"certificate": "pem"},
-			required: []string{certificate, "pem"}, optional: nil,
+			required: []string{certificateType, "pem"}, optional: nil,
 		},
 	}
 }
@@ -184,7 +182,7 @@ func commandCall(
 
 	var sent map[string]any
 
-	decoder := json.NewDecoder(strings.NewReader(string(payload)))
+	decoder := json.NewDecoder(bytes.NewReader(payload))
 	decoder.UseNumber()
 
 	err := decoder.Decode(&sent)
@@ -192,16 +190,14 @@ func commandCall(
 		return "", nil, fmt.Errorf("decode the payload of %s: %w", action, err)
 	}
 
-	body := map[string]any{}
+	body := call.flat(sent)
 
-	for field, value := range call.flat(sent) {
+	for field, value := range body {
 		if !call.takes(field, value) {
 			return "", nil, fmt.Errorf(
 				"%w: the gateway cannot send %s with %s = %v",
 				control.ErrNotSupported, action, field, value)
 		}
-
-		body[field] = value
 	}
 
 	return call.name, body, nil
@@ -286,15 +282,15 @@ func snakeCase(value any) any {
 
 // snake returns a name of OCPP in snake case.
 func snake(name string) string {
-	out := make([]rune, none, len(name))
+	var out strings.Builder
 
 	for _, char := range name {
 		if unicode.IsUpper(char) {
-			out = append(out, '_')
+			out.WriteByte('_')
 		}
 
-		out = append(out, unicode.ToLower(char))
+		out.WriteRune(unicode.ToLower(char))
 	}
 
-	return string(out)
+	return out.String()
 }

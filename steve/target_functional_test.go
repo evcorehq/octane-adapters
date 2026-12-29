@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -652,13 +651,7 @@ func TestTarget_SendCommand(t *testing.T) {
 			t.Errorf("%s %s: %v", test.action, test.payload, err)
 		}
 
-		want := map[string]any{}
-		_ = json.Unmarshal([]byte(test.want), &want)
-		want["chargeBoxIdList"] = []any{stationID}
-
-		if got := fake.commands[test.action]; !reflect.DeepEqual(got, want) {
-			t.Errorf(wrongError, test.action, got, want)
-		}
+		checkCommand(t, test.action, fake.commands[test.action], test.want)
 	}
 }
 
