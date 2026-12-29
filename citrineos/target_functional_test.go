@@ -217,7 +217,7 @@ func TestRegisterStationPassword201(t *testing.T) {
 	t.Parallel()
 
 	fake := newFake()
-	fake.restBody = `{"success":true}`
+	fake.restBody = successObject
 	password := passwordText
 
 	err := newTarget(t, fake).RegisterStation(t.Context(), stationID,
@@ -816,7 +816,7 @@ func TestRegisterStationOrganization(t *testing.T) {
 	}
 
 	fake := newFake()
-	fake.restBody = `{"success":true}`
+	fake.restBody = successObject
 
 	err := newTarget(t, fake).RegisterStation(t.Context(), stationID, station)
 	if err != nil {

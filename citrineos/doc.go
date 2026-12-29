@@ -10,13 +10,17 @@
 //     to REST POST /commands/setStationPassword with setOnCharger true,
 //     and a serialNumber to chargePointSerialNumber. The organizationName of
 //     an OCPP 2.x station goes to REST PUT /commands/provisionStationVariables.
+//     A station with a security profile gets a row in GraphQL Evses with a
+//     connector.
 //   - Set the BootNotification answer: REST
 //     PUT /commands/bootConfig?tenantId=&ocppConnectionName=.
 //   - Provision an id token: GraphQL Authorizations, read by idToken,
 //     then insert or update.
 //   - Ask the CSMS to send a command: REST
 //     POST /ocpp/<version>/<module>/<action>?identifier=&tenantId=, with
-//     the OCPP version that the station was registered with.
+//     the OCPP version that the station was registered with. When an OCPP 1.6
+//     station accepts a new AuthorizationKey, which GraphQL
+//     ChangeConfigurations shows, the password goes to setStationPassword.
 //   - The account of a driver: the prepaid balance of an Authorization.
 //   - Pay at a terminal: an Authorization of the type DirectPayment, then
 //     RequestStartTransaction with the limit. A QR code goes to REST POST

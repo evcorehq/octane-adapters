@@ -19,6 +19,7 @@ const (
 	insertedRow = `{"data":{"row":{"id":1}}}`
 	firstRowID  = 1
 	notSet      = 0
+	evseKey     = "evse"
 )
 
 // object is the "object" variable of a GraphQL insert.
@@ -31,6 +32,7 @@ type object struct {
 type variables struct {
 	Name    string `json:"name"`
 	IDToken string `json:"idToken"`
+	Value   string `json:"value"`
 	Object  object `json:"object"`
 }
 
@@ -63,6 +65,9 @@ type fakeCitrine struct {
 	graphQL  func(req graphQLRequest) string
 	stations map[string]int
 	auths    map[string]int
+	evses    map[string]int
+	// accepted holds the values that a station accepted.
+	accepted map[string]int
 	restBody string
 	// refused is a path that gets the status 400.
 	refused    string
@@ -79,6 +84,8 @@ func newFake() *fakeCitrine {
 		graphQL:    nil,
 		stations:   map[string]int{},
 		auths:      map[string]int{},
+		evses:      map[string]int{},
+		accepted:   map[string]int{},
 		restBody:   "",
 		refused:    "",
 		exchanges:  nil,
@@ -175,6 +182,12 @@ func (f *fakeCitrine) defaultGraphQL(req graphQLRequest) string {
 			firstRowID
 	case strings.Contains(req.Query, "insert_Authorizations_one"):
 		f.auths[vars.Object.IDToken] = len(f.auths) + firstRowID
+	case strings.Contains(req.Query, "rows: Evses"):
+		return rowsAnswer(f.evses, evseKey)
+	case strings.Contains(req.Query, "insert_Evses_one"):
+		f.evses[evseKey] = firstRowID
+	case strings.Contains(req.Query, "rows: ChangeConfigurations"):
+		return rowsAnswer(f.accepted, vars.Value)
 	default:
 	}
 

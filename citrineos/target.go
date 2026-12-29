@@ -62,6 +62,9 @@ const (
 	columnTokenType = "idTokenType"
 	varIDToken      = "idToken"
 	varTenant       = "tenant"
+
+	// noProfile is the security profile of a station without security.
+	noProfile = 0
 )
 
 // Config is the configuration of a [Target].
@@ -163,7 +166,9 @@ func protocol(version string) string {
 // station sets a basic-auth password, it stores the
 // password with POST /commands/setStationPassword, with setOnCharger set:
 // the password is stored for the station's authentication and nothing is
-// sent to the station.
+// sent to the station. A station with a security profile also gets a
+// connector, because CitrineOS creates one by itself only for a station
+// without security.
 //
 // CitrineOS keeps no security profile for each station: the port that the
 // station connects to sets it. So the profile needs no request. In profile 3
@@ -183,6 +188,13 @@ func (t *Target) RegisterStation(
 	}
 
 	t.setVersion(stationID, station.OCPPVersion)
+
+	if station.SecurityProfile != noProfile {
+		err = t.ensureConnector(ctx, stationID)
+		if err != nil {
+			return err
+		}
+	}
 
 	err = t.setCertificateNames(ctx, stationID, station)
 	if err != nil {
@@ -299,7 +311,8 @@ func (t *Target) ProvisionIDToken(
 
 // SendCommand asks CitrineOS to send the action to the station through
 // its REST endpoint for the OCPP version that the station was registered
-// with.
+// with. After a new password that the station accepts, it stores the password
+// for the next connection.
 func (t *Target) SendCommand(
 	ctx context.Context,
 	stationID, action string,
@@ -330,6 +343,8 @@ func (t *Target) SendCommand(
 
 	err = checkConfirmations(path, answer)
 	if err == nil {
+		t.keepPassword(ctx, stationID, action, payload)
+
 		return nil
 	}
 
