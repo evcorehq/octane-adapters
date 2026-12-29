@@ -19,6 +19,11 @@ const maxBodyBytes = 1 << 20
 var errNotFound = fmt.Errorf("%w: the station is not known or not connected",
 	control.ErrCSMSRefused)
 
+// errNoAnswer is the answer 504 of the gateway: the station did not answer in
+// time.
+var errNoAnswer = fmt.Errorf("%w: the station did not answer",
+	control.ErrCSMSRefused)
+
 // send does one request with the REST API of the gateway.
 func (t *Target) send(
 	ctx context.Context,
@@ -57,10 +62,10 @@ func (t *Target) send(
 // result turns the answer of the gateway into an error of package control.
 func result(status int, answer []byte) error {
 	switch status {
-	case http.StatusOK, http.StatusGatewayTimeout:
-		// With 504 the gateway sent the command, and the station did not
-		// answer it: the story reads that on the wire.
+	case http.StatusOK:
 		return nil
+	case http.StatusGatewayTimeout:
+		return errNoAnswer
 	case http.StatusNotFound:
 		return errNotFound
 	default:

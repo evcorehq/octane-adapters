@@ -242,10 +242,24 @@ func (c command) rename(field string) string {
 // takes tells whether the API sends the field on with this value.
 func (c command) takes(field string, value any) bool {
 	if slices.Contains(c.optional, field) {
-		return value != json.Number("0") && value != ""
+		return !isZero(value)
 	}
 
 	return slices.Contains(c.required, field)
+}
+
+// isZero tells whether the value is an empty text or a zero, such as 0 or -0.
+func isZero(value any) bool {
+	number, ok := value.(json.Number)
+	if !ok {
+		return value == ""
+	}
+
+	const zero = 0
+
+	parsed, err := number.Float64()
+
+	return err == nil && parsed == zero
 }
 
 // snakeCase returns the value with the name of each field in snake case.

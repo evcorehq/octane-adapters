@@ -24,6 +24,10 @@
 // number in place of the one of the request. A story reads the number on the
 // wire.
 //
+// When a station answers a command with a CALLERROR, the gateway answers with
+// HTTP 500 and no reason. The adapter cannot tell this from a failure of the
+// gateway, so the step fails.
+//
 // The gateway does not store a new AuthorizationKey that a station accepts. An
 // operator sets it again on the credentials path. The adapter does not do that
 // in its place, so a story of a password change fails.

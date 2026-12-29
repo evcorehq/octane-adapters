@@ -211,6 +211,10 @@ func TestTarget_RegisterStation_Error(t *testing.T) {
 			control.ErrCSMSRefused, &text, control.Version16, "", profile1,
 			http.StatusBadRequest,
 		},
+		"no answer to the password": {
+			control.ErrCSMSRefused, &text, control.Version16, "", profile1,
+			http.StatusGatewayTimeout,
+		},
 		"no password, refused": {
 			control.ErrCSMSRefused, nil, control.Version16, "", none,
 			http.StatusUnauthorized,
@@ -412,6 +416,10 @@ func TestTarget_SendCommand_NotSupported(t *testing.T) {
 		"dropped 0": {
 			"TriggerMessage",
 			`{"requestedMessage":"StatusNotification","connectorId":0}`,
+		},
+		"dropped -0": {
+			"TriggerMessage",
+			`{"requestedMessage":"StatusNotification","connectorId":-0}`,
 		},
 		"dropped text": {"DataTransfer", `{"vendorId":"a","data":""}`},
 	} {

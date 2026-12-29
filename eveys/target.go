@@ -197,7 +197,14 @@ func (t *Target) SendCommand(
 
 	err = control.InBackground(ctx, commandWait,
 		func(ctx context.Context) error {
-			return t.send(ctx, http.MethodPost, path, body)
+			err := t.send(ctx, http.MethodPost, path, body)
+			if errors.Is(err, errNoAnswer) {
+				// The gateway sent the command. The story reads on the wire
+				// that the station did not answer.
+				return nil
+			}
+
+			return err
 		},
 		func(err error) { t.cfg.CommandDone(stationID, action, err) },
 	)
