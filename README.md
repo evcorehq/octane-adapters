@@ -48,6 +48,8 @@ every piece can be used alone, by any project.
 | [cmd/citrineos-adapter/](cmd/citrineos-adapter/main.go) | The control adapter program for CitrineOS |
 | [codetics/](codetics/doc.go) | The Codetics OCPP 1.0.0 target, through its public HTTP API |
 | [cmd/codetics-adapter/](cmd/codetics-adapter/main.go) | The control adapter program for Codetics OCPP |
+| [dallmann/](dallmann/doc.go) | The OCPP.Core 1.10.0 target, through its server API and its management pages |
+| [cmd/dallmann-adapter/](cmd/dallmann-adapter/main.go) | The control adapter program for OCPP.Core |
 | [evtivity/](evtivity/doc.go) | The EVtivity CSMS 0.1.56 target, through its public REST API |
 | [cmd/evtivity-adapter/](cmd/evtivity-adapter/main.go) | The control adapter program for EVtivity |
 | [ocppcs/](ocppcs/doc.go) | The OCPP CS target, through its REST API |
@@ -95,7 +97,7 @@ docker run --publish 127.0.0.1:8100:8100 \
 
 The images are `citrineos-adapter`, `evtivity-adapter` and `steve-adapter`,
 `codetics-adapter` from v0.2.0 on, and `lab` from v0.3.0 on. The next release
-adds `ocppcs-adapter`.
+adds `dallmann-adapter` and `ocppcs-adapter`.
 
 Each program lists its settings, such as
 [citrineos-adapter](cmd/citrineos-adapter/main.go). When you
@@ -136,6 +138,7 @@ your CSMS.
 | [Codetics OCPP](https://github.com/codetics-software/codetics-ocpp-rust) | 1.0.0 | 1.6, 2.0.1, 2.1 | [codetics/](codetics/doc.go) | Alexis Sánchez |
 | [EVtivity](https://github.com/EVtivity/evtivity-csms) | 0.1.56 | 1.6, 2.0.1, 2.1 | [evtivity/](evtivity/doc.go) | Alexis Sánchez |
 | [OCPP CS](https://github.com/apostoldevel/ocpp-cs) | image of 2026-03-15 | 1.6, 2.0.1 | [ocppcs/](ocppcs/doc.go) | Alexis Sánchez |
+| [OCPP.Core](https://github.com/dallmann-consulting/OCPP.Core) | 1.10.0 | 1.6, 2.0.1, 2.1 | [dallmann/](dallmann/doc.go) | Alexis Sánchez |
 | [SteVe](https://github.com/steve-community/steve) | 3.15.0 | 1.6 | [steve/](steve/doc.go) | Alexis Sánchez |
 
 An adapter can also stay in the repository of its author. Open a pull request

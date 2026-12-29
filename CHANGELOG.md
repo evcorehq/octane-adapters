@@ -14,6 +14,10 @@ with the section names of Conventional Changelog. The project follows
   and 2.0.1: the package `ocppcs`, the program `cmd/ocppcs-adapter` and
   `rig/ocppcs`. It sends each command that OCPP CS knows. OCPP CS accepts every
   station and every id token, so stories that need another answer are skipped.
+- An adapter for [OCPP.Core](https://github.com/dallmann-consulting/OCPP.Core)
+  1.10.0, for OCPP 1.6, 2.0.1 and 2.1: the package `dallmann`, the program
+  `cmd/dallmann-adapter` and `rig/dallmann`. It sets up stations and id tokens,
+  and sends the commands that OCPP.Core has an API for.
 
 ### Documentation
 

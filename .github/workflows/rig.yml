@@ -10,6 +10,7 @@ on:
       - "cmd/**"
       - "codetics/**"
       - "control/**"
+      - "dallmann/**"
       - "evtivity/**"
       - "ocppcs/**"
       - "steve/**"
@@ -36,6 +37,7 @@ jobs:
       matrix:
         csms:
           - codetics
+          - dallmann
           - evtivity
           - ocppcs
           - steve
