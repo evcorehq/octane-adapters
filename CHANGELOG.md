@@ -55,6 +55,8 @@ with the section names of Conventional Changelog. The project follows
   a certificate signing request, such as its domainComponent.
 - A score keeps the log of the CSMS for each OCPP version, as `compose-1.6.log`.
   Before, the last version replaced the logs of the others.
+- `rig/run.sh <csms> score` prints its score with the Bash 3.2 of macOS. Before,
+  it stopped after the last story, unless `RIG_PARALLEL=1` was set.
 
 ### Build System
 
