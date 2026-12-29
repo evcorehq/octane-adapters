@@ -96,7 +96,8 @@ case "${mode}" in
     done
     # Wait for all of them, also after one failed: each stops its own servers.
     failed=0
-    for pid in "${pids[@]}"; do
+    # Bash 3.2 of macOS stops at "${pids[@]}" when the list is empty.
+    for pid in ${pids[@]+"${pids[@]}"}; do
       wait "${pid}" || failed=$?
     done
     if ((failed)); then
