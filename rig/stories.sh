@@ -5,10 +5,12 @@
 # The settings come from rig/<csms>/rig.env and rig/run.sh:
 #
 #   RIG_VERSION   1.6, 2.0.1 or 2.1: all stories of this version. Empty: only
-#                 the stories of RIG_STORIES.
+#                 the stories of RIG_SMOKE_STORIES.
 #   RIG_FILTER    with a version, only the stories with these ids, separated by
 #                 spaces; "*" stands for any text
-#   RIG_STORIES   story files, relative to the scenarios of Octane
+#   RIG_SMOKE_STORIES  the few stories of a run without a version, which CI does:
+#                 story files, relative to the scenarios of Octane. A score does
+#                 not use them.
 #   RIG_ENDPOINT  OCPP-J endpoint. Each endpoint can have a value of its own for
 #                 a version, such as RIG_ENDPOINT_2_0_1.
 #   RIG_BASIC_AUTH_ENDPOINT                security profile 1
@@ -97,7 +99,7 @@ fi
 
 stories=()
 case "${version}" in
-  "") for story in ${RIG_STORIES}; do stories+=("/octane/scenarios/${story}"); done ;;
+  "") for story in ${RIG_SMOKE_STORIES}; do stories+=("/octane/scenarios/${story}"); done ;;
   1.6) stories=(/octane/scenarios/v16) ;;
   2.0.1) stories=(/octane/scenarios/v201) ;;
   # OCPP 2.1 has the stories of OCPP 2.0.1 too.

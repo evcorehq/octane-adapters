@@ -13,6 +13,10 @@ with the section names of Conventional Changelog. The project follows
 - The rig uses an Octane whose stations report the charging profiles that they
   accepted. CitrineOS now passes `chargingprofile_resume_powerfailure`, and its
   Octane Score is 794.
+- In that Octane, the story `transaction_remotestop_rejected` asks only for what
+  OCPP 1.6 requires. SteVe now passes it: 77 of 79 stories, and still 211 points.
+- The setting `RIG_STORIES` of a `rig.env` is now `RIG_SMOKE_STORIES`: the few
+  stories that CI runs. A score always runs every story.
 
 ## [v0.5.0] - 2026-12-29
 
