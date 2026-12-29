@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 const (
@@ -35,9 +36,10 @@ const (
 var profileLink = regexp.MustCompile(
 	`/manager/chargingProfiles/details/(\d+)`)
 
-// chargingProfile is a ChargingProfile of OCPP 1.6 (section 7.8). Its
-// chargingProfileId is not here, because SteVe numbers the profiles.
+// chargingProfile is a ChargingProfile of OCPP 1.6 (section 7.8).
 type chargingProfile struct {
+	// ID goes nowhere, because SteVe numbers the profiles.
+	ID            json.Number      `json:"chargingProfileId"`
 	ValidFrom     time.Time        `json:"validFrom"`
 	ValidTo       time.Time        `json:"validTo"`
 	Purpose       string           `json:"chargingProfilePurpose"`
@@ -168,9 +170,13 @@ func (t *Target) setProfileBody(
 		Profile     chargingProfile `json:"csChargingProfiles"`
 	}
 
-	err := json.Unmarshal(payload, &request)
+	err := csms.DecodeKnown(payload, &request)
 	if err != nil {
 		return nil, fmt.Errorf(wrongPayload, err)
+	}
+
+	if request.ConnectorID == "" {
+		return nil, missing(connectorID)
 	}
 
 	number, err := t.addProfile(ctx, request.Profile)
@@ -199,7 +205,7 @@ func (t *Target) remoteStartBody(
 		ConnectorID json.Number      `json:"connectorId"`
 	}
 
-	err := json.Unmarshal(payload, &request)
+	err := csms.DecodeKnown(payload, &request)
 	if err != nil {
 		return nil, fmt.Errorf(wrongPayload, err)
 	}
@@ -211,6 +217,11 @@ func (t *Target) remoteStartBody(
 
 	if request.Profile == nil {
 		return body, nil
+	}
+
+	if request.Profile.TransactionID != "" {
+		return nil, fmt.Errorf("%w: SteVe starts no transaction with the "+
+			"transactionId of its profile", control.ErrNotSupported)
 	}
 
 	number, err := t.addProfile(ctx, *request.Profile)
@@ -256,7 +267,7 @@ func (t *Target) deleteCertificateBody(
 ) (map[string]any, error) {
 	var wanted certificateRequest
 
-	err := json.Unmarshal(payload, &wanted)
+	err := csms.DecodeKnown(payload, &wanted)
 	if err != nil {
 		return nil, fmt.Errorf(wrongPayload, err)
 	}
