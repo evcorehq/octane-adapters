@@ -10,6 +10,10 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- An adapter for
+  [ioBroker.ocpp](https://github.com/iobroker-community-adapters/ioBroker.ocpp),
+  for OCPP 1.6: the package `iobroker`, the program `cmd/iobroker-adapter` and
+  `rig/iobroker`. It sends the commands that ioBroker.ocpp has a state for.
 - An adapter for the CSMS of [Savekar EV](https://github.com/savekar-ev), for
   OCPP 1.6: the package `savekar`, the program `cmd/savekar-adapter` and
   `rig/savekar`. It sets up stations and id tokens, and sends the seven commands

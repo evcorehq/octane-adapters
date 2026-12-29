@@ -12,6 +12,7 @@ on:
       - "control/**"
       - "dallmann/**"
       - "evtivity/**"
+      - "iobroker/**"
       - "ocppcs/**"
       - "opencpo/**"
       - "savekar/**"
@@ -41,6 +42,7 @@ jobs:
           - codetics
           - dallmann
           - evtivity
+          - iobroker
           - ocppcs
           - opencpo
           - savekar

@@ -225,8 +225,8 @@ CI runs the same commands. Run `make check` before pushing.
   handler on `httptest` with a fake `Target`, and `control.Run` on a real
   listener. `citrineos/target_functional_test.go` runs the CitrineOS target
   against the fake CitrineOS of `citrineos/fake_functional_test.go`.
-  `template/`, `codetics/`, `dallmann/`, `evtivity/`, `ocppcs/`, `opencpo/`,
-  `savekar/` and `steve/` have the same kind of test, in
+  `template/`, `codetics/`, `dallmann/`, `evtivity/`, `iobroker/`, `ocppcs/`,
+  `opencpo/`, `savekar/` and `steve/` have the same kind of test, in
   `target_functional_test.go`. The tests in `cmd/` start each program and stop
   it.
 - Integration tests: none. This module holds no SQL.
