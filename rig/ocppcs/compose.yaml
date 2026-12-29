@@ -4,23 +4,29 @@
 # no release and no version number. Nothing of OCPP CS is copied into this
 # repository or changed. OCPP CS is under the MIT License.
 #
-# Ports on the host:
-#   9220  OCPP CS: REST API, web page and OCPP-J WebSocket, security profile 0
-#   8100  control adapter (Octane control contract, version 1)
+# Endpoint of the CSMS:
+#   ocpp-cs:9220  REST API, web page and OCPP-J WebSocket for OCPP 1.6 and 2.0.1
 #
 # OCPP CS runs alone here, without a webhook and without PostgreSQL. It has no
-# passwords and no TLS endpoint, so Octane skips the stories of security profiles
-# 1, 2 and 3. It keeps its data in memory, so each start is an empty one.
+# passwords for stations and no TLS, so it has security profile 0 only. It keeps its data in memory, so each start is an empty one.
 #
 # `rig/run.sh ocppcs` starts it and runs stories.
 
 name: rig-ocppcs
 
 services:
+  certificates:
+    extends: {file: ../services.yaml, service: certificates}
+
+  lab:
+    extends: {file: ../services.yaml, service: lab}
+
+  octane:
+    extends: {file: ../services.yaml, service: octane}
+    env_file: rig.env
+
   ocpp-cs:
     image: apostoldevel/cs@sha256:ac69337eaf4355c3aa6649d40524ef0780d6ccff36851ce992af2d18be38f4fa
-    ports:
-      - "9220:9220"
     healthcheck:
       # The image has no curl and no wget, so bash sends the request.
       test:
@@ -36,14 +42,13 @@ services:
       retries: 20
 
   control-adapter:
-    build:
-      context: ../..
-      args:
-        ADAPTER: ocppcs-adapter
+    extends: {file: ../services.yaml, service: control-adapter}
+    command: ["ocppcs-adapter"]
     environment:
       OCPPCS_URL: http://ocpp-cs:9220
-    ports:
-      - "8100:8100"
     depends_on:
       ocpp-cs:
         condition: service_healthy
+
+volumes:
+  tls:

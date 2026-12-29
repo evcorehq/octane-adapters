@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -27,6 +28,7 @@ const (
 	softReset = `{"type":"Soft"}`
 	oneCost   = `{"maxCost":10}`
 	noMembers = `{}`
+	localCost = `{"cost_mode":"Local"}`
 
 	noProfile      = 0
 	profile2       = 2
@@ -44,8 +46,8 @@ const (
 	listRunning     = "GET " + stationURL + "/transactions?active=true&limit=1 "
 	storeToken      = "PUT /api/v1/id-tokens " //nolint:gosec // a path
 	acceptedStation = `{"ocpp_identity":"CP 01","name":"CP 01",` +
-		`"boot_policy":"Accepted","allowed_versions":["1.6"],` +
-		`"security_profile":0}`
+		`"boot_policy":"Accepted","cost_mode":"Central",` +
+		`"allowed_versions":["1.6"],"security_profile":0}`
 )
 
 // fakeCSMS keeps each request as "METHOD address body".
@@ -217,16 +219,50 @@ func TestStationRequests(t *testing.T) {
 			[]string{
 				patchStation + `{"ocpp_identity":"CP 01",` +
 					`"name":"CP 01","boot_policy":"Accepted",` +
-					`"allowed_versions":["2.1"],"security_profile":2}`,
+					`"cost_mode":"Central","allowed_versions":["2.1"],` +
+					`"security_profile":2}`,
 				setPassword + `{"password":"secret"}`,
+				putTariff, addTariff,
 			},
 		},
+	})
+}
+
+// These requests have a part that Codetics OCPP has no place for, or need a
+// setting of the station.
+func TestStationSettings(t *testing.T) {
+	t.Parallel()
+
+	checkRequests(t, map[string]request{
 		"boot answer": {
 			func(target *codetics.Target) error {
 				return target.SetBootNotification(t.Context(), stationID,
 					control.BootNotification{Status: "Pending", Interval: nil})
 			},
 			[]string{patchStation + `{"boot_policy":"Pending"}`},
+		},
+		"station with a client certificate": {
+			func(target *codetics.Target) error {
+				named := station(control.Version16, noProfile, nil)
+				named.SerialNumber = "SN"
+				named.OrganizationName = "CPO"
+
+				return target.RegisterStation(t.Context(), stationID, named)
+			},
+			[]string{
+				patchStation + acceptedStation,
+				setPassword + noMembers,
+			},
+		},
+		"tariff that the station calculates": {
+			func(target *codetics.Target) error {
+				return target.SendCommand(t.Context(), stationID,
+					"SetDefaultTariff", json.RawMessage(noMembers))
+			},
+			[]string{
+				patchStation + localCost,
+				"POST " + stationURL + "/ocpp/SetDefaultTariff " + noMembers,
+			},
 		},
 	})
 }
@@ -295,6 +331,7 @@ func TestRegisterNewStation(t *testing.T) {
 		patchStation + body,
 		"POST /api/v1/stations " + body,
 		setPassword + noMembers,
+		putTariff, addTariff,
 	}
 	if !slices.Equal(csms.requests, want) || csms.auth != "" {
 		t.Errorf("requests %q, want %q; Authorization %q",
@@ -396,27 +433,17 @@ func TestNotSupported(t *testing.T) {
 	csms := new(fakeCSMS)
 	target := newTarget(t, csms, nil)
 	ctx := t.Context()
-	interval := oneMinute
-	serial := station(control.Version16, noProfile, nil)
-	serial.SerialNumber = "SN"
-	organization := station(control.Version16, noProfile, nil)
-	organization.OrganizationName = "CPO"
 
 	for name, err := range map[string]error{
-		"serial number": target.RegisterStation(ctx, stationID, serial),
-		"organization":  target.RegisterStation(ctx, stationID, organization),
-		"interval": target.SetBootNotification(ctx, stationID,
-			control.BootNotification{Status: "Pending", Interval: &interval}),
 		"status": target.ProvisionIDToken(ctx, idToken, token("NoCredit", "")),
 		"energy transfer": target.ProvisionIDToken(ctx, idToken,
-			token(accepted, `{"energyTransfer":["AC_BPT"]}`)),
+			token(accepted, `{"energyTransfer":["AC_single_phase"]}`)),
 		"tariff without an id": target.ProvisionIDToken(ctx, idToken,
 			token(accepted, `{"tariff":{"currency":"EUR"}}`)),
 		"unknown limit": target.LimitTransaction(ctx, stationID,
 			json.RawMessage(`{"maxDistance":1}`)),
 		"charging profiles": target.ProvideChargingProfiles(
 			ctx, stationID, false),
-		"payment": target.Pay(ctx, stationID, json.RawMessage(noMembers)),
 	} {
 		if !errors.Is(err, control.ErrNotSupported) {
 			t.Errorf("%s: error = %v, want ErrNotSupported", name, err)
@@ -456,6 +483,22 @@ func TestAnswersOfTheCSMS(t *testing.T) {
 			t.Errorf("status %d: error = %v, want %v; requests %q",
 				status, err, want, csms.requests)
 		}
+	}
+}
+
+// The same status is an error for a request about the CSMS itself.
+func TestSettingsNotStored(t *testing.T) {
+	t.Parallel()
+
+	csms := new(fakeCSMS)
+	csms.answers = map[string]int{
+		"PATCH " + stationURL: http.StatusBadGateway,
+	}
+
+	err := newTarget(t, csms, nil).RegisterStation(t.Context(), stationID,
+		station(control.Version21, noProfile, nil))
+	if !errors.Is(err, control.ErrCSMSRefused) {
+		t.Errorf("error = %v, want ErrCSMSRefused", err)
 	}
 }
 
@@ -516,5 +559,23 @@ func TestNewInvalid(t *testing.T) {
 	})
 	if !errors.Is(err, codetics.ErrConfig) {
 		t.Errorf("New = %v, want ErrConfig", err)
+	}
+}
+
+// A station without the tariff would get no cost.
+func TestRegisterStationWithoutTariff(t *testing.T) {
+	t.Parallel()
+
+	for _, request := range []string{putTariff, addTariff} {
+		route, _, _ := strings.Cut(request, " {")
+		csms := &fakeCSMS{ //nolint:exhaustruct_v5 // no request yet
+			answers: map[string]int{route: http.StatusConflict},
+		}
+
+		err := newTarget(t, csms, nil).RegisterStation(t.Context(), stationID,
+			station(control.Version21, noProfile, nil))
+		if !errors.Is(err, control.ErrCSMSRefused) {
+			t.Errorf("%s: error = %v, want ErrCSMSRefused", route, err)
+		}
 	}
 }

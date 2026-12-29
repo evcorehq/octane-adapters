@@ -139,11 +139,6 @@ func stationFields(
 			control.ErrNotSupported, info.OCPPVersion)
 	}
 
-	if info.SerialNumber != "" || info.OrganizationName != "" {
-		return nil, fmt.Errorf("%w: SteVe learns the serial number and the "+
-			"CPO name from the station only", control.ErrNotSupported)
-	}
-
 	fields := url.Values{
 		"chargeBoxId":        {stationID},
 		"registrationStatus": {"ACCEPTED"},

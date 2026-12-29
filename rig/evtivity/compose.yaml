@@ -6,14 +6,13 @@
 #
 # Test credentials only. Never put real credentials in this file.
 #
-# Ports on the host:
-#   7102  EVtivity REST API (the control adapter calls it)
+# Endpoints of the CSMS (host name csms):
 #   7103  OCPP-J WebSocket, security profiles 0 and 1
-#   7143  OCPP-J WebSocket with TLS, security profiles 2 and 3
-#   8100  control adapter (Octane control contract, version 1)
+#   7143  OCPP-J WebSocket with TLS, security profiles 2 and 3, with an RSA
+#         certificate
+#   7243  the same with an ECDSA certificate
 #
-# `rig/run.sh evtivity` starts it and runs stories. It makes the TLS files that
-# the OCPP server reads.
+# `rig/run.sh evtivity` starts it and runs stories.
 
 name: rig-evtivity
 
@@ -25,7 +24,39 @@ x-environment: &environment
   OCPP_SERVER_URL: ws://ocpp:7103
   LOG_LEVEL: info
 
+x-operator: &operator
+  EVTIVITY_EMAIL: admin@evtivity.local
+  EVTIVITY_PASSWORD: admin123
+
+# An OCPP server takes one TLS certificate. EVtivity can run more than one
+# server on the same database, so the second one has the ECDSA certificate.
+x-ocpp: &ocpp
+  image: ghcr.io/evtivity/evtivity-csms/ocpp:0.1.56
+  volumes:
+    - tls:/tls:ro
+  depends_on:
+    seed:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+    certificates:
+      condition: service_completed_successfully
+
 services:
+  certificates:
+    extends: {file: ../services.yaml, service: certificates}
+
+  lab:
+    extends: {file: ../services.yaml, service: lab}
+    networks:
+      default:
+      provider:
+        aliases: [provider]
+
+  octane:
+    extends: {file: ../services.yaml, service: octane}
+    env_file: rig.env
+
   postgres:
     image: postgres:17
     environment:
@@ -53,6 +84,11 @@ services:
   #                                  connected does not reach a later story
   #   stationMessage.enabled false   no DataTransfer with a price after a boot
   #   ocpp.clockAlignedInterval 0    no clock-aligned readings
+  #   ocpp.heartbeatInterval 30      the interval of a BootNotification answer. The
+  #                                  stories ask for 30 seconds
+  #   pnc.enabled, pnc.provider      Plug and Charge, with the lab as the contract
+  #                                  certificate provider
+  #   pnc.ocsp.allowedPrivateHosts   EVtivity may ask the OCSP responder of the lab
   #
   # EVtivity reads its settings once a minute, so they are there before the
   # OCPP server starts.
@@ -84,8 +120,6 @@ services:
       JWT_SECRET: rig-only-0123456789abcdef0123456789abcdef0123456789abcdef
       API_PORT: 7102
       CORS_ORIGIN: local
-    ports:
-      - "7102:7102"
     healthcheck:
       test:
         - CMD
@@ -101,20 +135,39 @@ services:
       redis:
         condition: service_healthy
 
+  # Switches on Plug and Charge, and gives the station its client certificate
+  # (setup.sh).
+  setup:
+    image: octane-rig:local
+    command: ["/evtivity/setup.sh", "http://api:7102", "ws://csms:7103"]
+    environment: *operator
+    volumes:
+      - ./certificate.story:/evtivity/certificate.story:ro
+      - ./setup.sh:/evtivity/setup.sh:ro
+      - tls:/tls:ro
+    depends_on:
+      certificates:
+        condition: service_completed_successfully
+      api:
+        condition: service_healthy
+      ocpp:
+        condition: service_healthy
+
   ocpp:
-    image: ghcr.io/evtivity/evtivity-csms/ocpp:0.1.56
+    <<: *ocpp
     environment:
       <<: *environment
+      # EVtivity sends a command through the server with the connection.
+      OCPP_INSTANCE_ID: rsa
       OCPP_HEALTH_PORT: 8081
       OCPP_TLS_PORT: 7143
       OCPP_TLS_CERT: /tls/rsa.pem
       OCPP_TLS_KEY: /tls/rsa.key
       OCPP_TLS_CA: /tls/ca.pem
-    ports:
-      - "7103:7103"
-      - "7143:7143"
-    volumes:
-      - "../../.cache/rig/tls:/tls:ro"
+    networks:
+      default:
+        aliases: [csms]
+      provider:
     healthcheck:
       test:
         - CMD
@@ -124,11 +177,29 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
-    depends_on:
-      seed:
-        condition: service_completed_successfully
-      redis:
-        condition: service_healthy
+
+  # The second OCPP server has the same host name, so other ports.
+  ocpp-ecdsa:
+    <<: *ocpp
+    network_mode: service:ocpp
+    environment:
+      <<: *environment
+      OCPP_INSTANCE_ID: ecdsa
+      OCPP_PORT: 7203
+      OCPP_HEALTH_PORT: 8082
+      OCPP_TLS_PORT: 7243
+      OCPP_TLS_CERT: /tls/ecdsa.pem
+      OCPP_TLS_KEY: /tls/ecdsa.key
+      OCPP_TLS_CA: /tls/ca.pem
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:8082/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 30
 
   worker:
     image: ghcr.io/evtivity/evtivity-csms/worker:0.1.56
@@ -143,16 +214,32 @@ services:
         condition: service_healthy
 
   control-adapter:
-    build:
-      context: ../..
-      args:
-        ADAPTER: evtivity-adapter
+    extends: {file: ../services.yaml, service: control-adapter}
+    command: ["evtivity-adapter"]
     environment:
+      <<: *operator
       EVTIVITY_API_URL: http://api:7102
-      EVTIVITY_EMAIL: admin@evtivity.local
-      EVTIVITY_PASSWORD: admin123
-    ports:
-      - "8100:8100"
+      # The operator signs the certificates of the stations with this CA.
+      EVTIVITY_CA_CERT_FILE: /tls/ca.pem
+      EVTIVITY_CA_KEY_FILE: /tls/ca.key
+    volumes:
+      - tls:/tls:ro
     depends_on:
-      api:
+      setup:
+        condition: service_completed_successfully
+      ocpp:
         condition: service_healthy
+      ocpp-ecdsa:
+        condition: service_healthy
+
+# EVtivity refuses a certificate provider with a private address. So the lab has
+# an address here from a range that EVtivity counts as public. The range is
+# reserved for AMT relays (RFC 7450), so it hides no host that EVtivity needs.
+networks:
+  provider:
+    ipam:
+      config:
+        - subnet: 192.52.193.${RIG_SUBNET:-64}/28
+
+volumes:
+  tls:

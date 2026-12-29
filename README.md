@@ -65,7 +65,8 @@ every piece can be used alone, by any project.
 | [lab/](lab/doc.go), [cmd/lab/](cmd/lab/main.go) | The lab: a contract certificate provider, its OCSP responder, and a log server, for the stories that need them |
 | [template/](template/doc.go), [cmd/template-adapter/](cmd/template-adapter/main.go) | The start of a new adapter, to copy |
 | [docs/write-an-adapter.md](docs/write-an-adapter.md) | The guide to write an adapter |
-| [rig/](rig/run.sh) | A compose file for each CSMS, and the script that runs Octane stories against it |
+| [rig/](rig/run.sh) | A compose file for each CSMS, one image with Octane and the adapters, and the script that runs stories and makes the Octane Score |
+| [docs/reproduce-a-score.md](docs/reproduce-a-score.md) | How each score was made, and how to make it again |
 | [Dockerfile](Dockerfile) | The image of one adapter program, chosen with the build argument `ADAPTER` |
 
 ## Requirements
@@ -116,12 +117,16 @@ certificates, its OCSP responder, or a server that takes a log. The program
 [docs/lab.md](docs/lab.md).
 
 To run stories against a CSMS in Docker, with its adapter, use `rig/run.sh`. It
-needs Docker, Git, OpenSSL and Go:
+needs Docker only:
 
 ```sh
-rig/run.sh evtivity
-RIG_STORIES=scenarios/v16/authorize_idtag_blocked.story rig/run.sh evtivity
+rig/run.sh evtivity                              # a few stories, as CI does
+rig/run.sh evtivity 1.6 authorize_idtag_blocked  # one story
+rig/run.sh evtivity score                        # all stories, and the score
 ```
+
+[Reproduce a score](docs/reproduce-a-score.md) has the setup of each CSMS, its
+last results and what each lost story is about.
 
 To write an adapter in Go, embed
 [`control.Unsupported`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/control#Unsupported)

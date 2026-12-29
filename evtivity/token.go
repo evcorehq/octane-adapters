@@ -1,11 +1,15 @@
 package evtivity
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/evcorehq/ocpp16types"
@@ -34,6 +38,8 @@ type tokenRow struct {
 	ID        string `json:"id"`
 	IDToken   string `json:"idToken"`
 	TokenType string `json:"tokenType"`
+	// PrepaidBalanceCents is nil for a card that is not prepaid.
+	PrepaidBalanceCents *int `json:"prepaidBalanceCents"`
 }
 
 // ProvisionIDToken stores the id token. EVtivity stores no status: a blocked
@@ -68,7 +74,83 @@ func (t *Target) ProvisionIDToken(
 		}
 	}
 
-	return t.updateTokens(ctx, rows, fields)
+	err = t.updateTokens(ctx, rows, fields)
+	if err != nil {
+		return err
+	}
+
+	t.mu.Lock()
+	t.last = lastToken{text: idToken, kind: token.Type}
+	t.mu.Unlock()
+
+	return nil
+}
+
+// lastToken is an id token with its type.
+type lastToken struct{ text, kind string }
+
+// account is what EVtivity can keep about the driver of a token.
+type account struct {
+	// Balance is the credit of a prepaid card, in the currency.
+	Balance json.Number `json:"balance"`
+	// EnergyTransfer are the energy transfer modes that the driver may use.
+	EnergyTransfer []string `json:"energyTransfer"`
+}
+
+// readAccount returns the account of a token. EVtivity gives a tariff an id of
+// its own, and has no list of allowed energy transfer modes: it allows each
+// one. So only a list that has a mode of bidirectional charging is true for it.
+func readAccount(data json.RawMessage) (account, error) {
+	var read account
+
+	if data == nil {
+		return read, nil
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+
+	err := decoder.Decode(&read)
+	if err != nil {
+		return account{}, fmt.Errorf("%w: EVtivity cannot store the account "+
+			"%s: %w", control.ErrNotSupported, data, err)
+	}
+
+	bidirectional := func(mode string) bool {
+		return strings.HasSuffix(mode, "_BPT")
+	}
+
+	if read.EnergyTransfer != nil &&
+		!slices.ContainsFunc(read.EnergyTransfer, bidirectional) {
+		return account{}, fmt.Errorf("%w: EVtivity allows a driver each "+
+			"energy transfer mode", control.ErrNotSupported)
+	}
+
+	return read, nil
+}
+
+// maxSessions is the highest number of transactions at the same time that
+// EVtivity takes for a token. A story can leave one open.
+const maxSessions = 100
+
+// centsPerUnit is how many cents a unit of the currency has.
+const centsPerUnit = 100
+
+// cents returns an amount in the currency in cents, or nil without one.
+func cents(amount json.Number) (*int, error) {
+	if amount == "" {
+		return nil, nil //nolint:nilnil // null is the value of the API
+	}
+
+	value, err := amount.Float64()
+	if err != nil {
+		return nil, fmt.Errorf("%w: the amount %s: %w",
+			control.ErrNotSupported, amount, err)
+	}
+
+	rounded := int(math.Round(value * centsPerUnit))
+
+	return &rounded, nil
 }
 
 // updateTokens gives the tokens the fields and the driver.
@@ -83,8 +165,12 @@ func (t *Target) updateTokens(
 	}
 
 	fields["driverId"] = driver
+	fields["concurrentSessionLimit"] = maxSessions
 
 	for _, row := range rows {
+		// EVtivity changes a balance only for a client that knows the old one.
+		fields["expectedPrepaidBalanceCents"] = row.PrepaidBalanceCents
+
 		_, err = t.call(ctx, http.MethodPatch, tokenPath(row), fields, nil)
 		if err != nil {
 			return fmt.Errorf("update the token: %w", err)
@@ -94,11 +180,11 @@ func (t *Target) updateTokens(
 	return nil
 }
 
-// tokenFields are the members of a token that give it its status.
+// tokenFields are the members of a token with its status and its credit.
 func tokenFields(token control.IDToken) (map[string]any, error) {
-	if token.GroupID != "" || token.Account != nil {
-		return nil, fmt.Errorf("%w: EVtivity has no API for the group or the "+
-			"account of a token", control.ErrNotSupported)
+	if token.GroupID != "" {
+		return nil, fmt.Errorf("%w: EVtivity has no group of a token",
+			control.ErrNotSupported)
 	}
 
 	statuses := []string{
@@ -109,12 +195,21 @@ func tokenFields(token control.IDToken) (map[string]any, error) {
 			control.ErrNotSupported, token.Status)
 	}
 
-	fields := map[string]any{
-		"isActive":  token.Status != statusBlocked,
-		"expiresAt": expiry(token.Status, token.ExpiryDate),
+	account, err := readAccount(token.Account)
+	if err != nil {
+		return nil, err
 	}
 
-	return fields, nil
+	balance, err := cents(account.Balance)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{
+		"isActive":            token.Status != statusBlocked,
+		"expiresAt":           expiry(token.Status, token.ExpiryDate),
+		"prepaidBalanceCents": balance,
+	}, nil
 }
 
 // expiry returns the expiry date of a token, or nil for none.

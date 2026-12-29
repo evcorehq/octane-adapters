@@ -6,10 +6,13 @@
 #
 # Test credentials only. Never put real credentials in this file.
 #
-# Ports on the host:
-#   8080  REST API of the gateway (the control adapter calls it)
-#   9000  OCPP-J WebSocket for OCPP 1.6, security profiles 0 and 1
-#   8100  control adapter (Octane control contract, version 1)
+# Endpoints of the CSMS:
+#   http://eveys:8080  REST API of the gateway (the control adapter calls it)
+#   ws://eveys:9000    OCPP-J WebSocket, security profiles 0 and 1
+#   wss://csms:9443    the same through a TLS proxy, security profile 2
+#
+# The guide of the gateway puts a proxy in front for wss://. The gateway does not
+# get the client certificate of a station, so it has no security profile 3.
 #
 # The control adapter is the backend of the gateway too, on port 8101 of the
 # network of Docker. The gateway asks it about each station and id token.
@@ -21,6 +24,7 @@
 name: rig-eveys
 
 x-gateway: &gateway
+  image: octane-rig/eveys:c90d836
   build:
     context: https://github.com/eveys-mobility/OCPP.git#c90d8364d462b5615d3333d5874d74c5b2435df3
     dockerfile: deploy/Dockerfile
@@ -37,8 +41,18 @@ x-gateway: &gateway
     EVEYS_OCPP_BACKEND_AUTHORIZE_CACHE_ENABLED: "false"
     # No ChangeConfiguration requests after each boot.
     EVEYS_OCPP_OCPP_CFG_POST_BOOT_PUSH_ENABLED: "false"
+    # All stations of the stories have one address. The default blocks it for an
+    # hour after 100 connections in a minute.
+    EVEYS_OCPP_IP_RATE_LIMIT_REQUESTS_PER_MINUTE: "100000"
 
 services:
+  certificates:
+    extends: {file: ../services.yaml, service: certificates}
+
+  octane:
+    extends: {file: ../services.yaml, service: octane}
+    env_file: rig.env
+
   postgres:
     image: postgres:16-alpine
     environment:
@@ -90,9 +104,6 @@ services:
 
   eveys:
     <<: *gateway
-    ports:
-      - "8080:8080"
-      - "9000:9000"
     depends_on:
       redis:
         condition: service_healthy
@@ -110,17 +121,24 @@ services:
       timeout: 5s
       retries: 30
 
+  tls-proxy:
+    extends: {file: ../services.yaml, service: tls-proxy}
+    environment:
+      RIG_UPSTREAM: eveys:9000
+    depends_on:
+      eveys:
+        condition: service_healthy
+
   control-adapter:
-    build:
-      context: ../..
-      args:
-        ADAPTER: eveys-adapter
+    extends: {file: ../services.yaml, service: control-adapter}
+    command: ["eveys-adapter"]
     environment:
       EVEYS_URL: http://eveys:8080
       EVEYS_TOKEN: rig-only-rest-token
       EVEYS_BACKEND_TOKEN: rig-only-backend-token
-    ports:
-      - "8100:8100"
     depends_on:
       eveys:
         condition: service_healthy
+
+volumes:
+  tls:

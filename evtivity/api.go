@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 
 	"github.com/evcorehq/octaneadapters/control"
 )
@@ -28,6 +29,7 @@ const (
 	codeTokenNotFound   = "TOKEN_NOT_FOUND"
 	codeNotPending      = "NOT_PENDING"
 	codeNotBlocked      = "NOT_BLOCKED"
+	codeEVSEExists      = "DUPLICATE_EVSE_ID"
 	codeWrongVersion    = "OCPP_VERSION_MISMATCH"
 	codeDowngrade       = "SECURITY_PROFILE_DOWNGRADE"
 	//nolint:gosec // an error code
@@ -229,6 +231,9 @@ func newAPIError(request string, status int, answer []byte) error {
 	}
 }
 
+// firstPage is the number of the first page of a list.
+const firstPage = 1
+
 // find returns the rows of a list that match. EVtivity searches for a part of
 // a text, in several fields, so the caller compares the whole one.
 func find[Row any](
@@ -239,23 +244,33 @@ func find[Row any](
 ) ([]Row, error) {
 	query := url.Values{"search": {text}, "limit": {pageSize}}
 
-	var answer struct {
-		Data []Row `json:"data"`
-	}
+	var rows []Row
 
-	_, err := target.call(
-		ctx, http.MethodGet, list+"?"+query.Encode(), nil, &answer)
-	if err != nil {
-		return nil, err
-	}
+	// EVtivity gives a list in pages.
+	for page := firstPage; ; page++ {
+		query.Set("page", strconv.Itoa(page))
 
-	var found []Row
+		var answer struct {
+			Data  []Row `json:"data"`
+			Total int   `json:"total"`
+		}
 
-	for _, row := range answer.Data {
-		if matches(row) {
-			found = append(found, row)
+		_, err := target.call(
+			ctx, http.MethodGet, list+"?"+query.Encode(), nil, &answer)
+		if err != nil {
+			return nil, err
+		}
+
+		rows = append(rows, answer.Data...)
+		if len(answer.Data) == notSet || len(rows) >= answer.Total {
+			break
 		}
 	}
 
-	return found, nil
+	rows = slices.DeleteFunc(rows, func(row Row) bool { return !matches(row) })
+	if len(rows) == notSet {
+		return nil, nil
+	}
+
+	return rows, nil
 }

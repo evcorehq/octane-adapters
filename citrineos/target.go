@@ -11,7 +11,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 	"unicode"
@@ -53,6 +55,16 @@ const (
 	varID             = "id"
 	varName           = "name"
 	varObject         = "object"
+	// columnPrepaid and columnBalance are the credit of a token.
+	columnPrepaid = "isPrepaid"
+	columnBalance = "prepaidBalance"
+
+	columnTokenType = "idTokenType"
+	varIDToken      = "idToken"
+	varTenant       = "tenant"
+
+	// noProfile is the security profile of a station without security.
+	noProfile = 0
 )
 
 // Config is the configuration of a [Target].
@@ -90,6 +102,8 @@ type Target struct {
 	// versions holds the OCPP version of each station that speaks another
 	// one than OCPP 1.6.
 	versions map[string]string
+	// last is the id token that was provisioned last.
+	last string
 }
 
 var _ control.Target = (*Target)(nil)
@@ -128,6 +142,7 @@ func New(cfg Config) (*Target, error) {
 		mu:          sync.Mutex{},
 		token:       "",
 		versions:    map[string]string{},
+		last:        "",
 	}, nil
 }
 
@@ -151,7 +166,9 @@ func protocol(version string) string {
 // station sets a basic-auth password, it stores the
 // password with POST /commands/setStationPassword, with setOnCharger set:
 // the password is stored for the station's authentication and nothing is
-// sent to the station.
+// sent to the station. A station with a security profile also gets a
+// connector, because CitrineOS creates one by itself only for a station
+// without security.
 //
 // CitrineOS keeps no security profile for each station: the port that the
 // station connects to sets it. So the profile needs no request. In profile 3
@@ -171,6 +188,13 @@ func (t *Target) RegisterStation(
 	}
 
 	t.setVersion(stationID, station.OCPPVersion)
+
+	if station.SecurityProfile != noProfile {
+		err = t.ensureConnector(ctx, stationID)
+		if err != nil {
+			return err
+		}
+	}
 
 	err = t.setCertificateNames(ctx, stationID, station)
 	if err != nil {
@@ -274,16 +298,27 @@ func (t *Target) ProvisionIDToken(
 	}
 
 	if rowID != noID {
-		return t.graphQL(ctx, updateAuthorization,
+		err = t.graphQL(ctx, updateAuthorization,
 			map[string]any{varID: rowID, varObject: set}, nil)
+	} else {
+		err = t.insertAuthorization(ctx, idToken, set)
 	}
 
-	return t.insertAuthorization(ctx, idToken, set)
+	if err != nil {
+		return err
+	}
+
+	t.mu.Lock()
+	t.last = idToken
+	t.mu.Unlock()
+
+	return nil
 }
 
 // SendCommand asks CitrineOS to send the action to the station through
 // its REST endpoint for the OCPP version that the station was registered
-// with.
+// with. After a new password that the station accepts, it stores the password
+// for the next connection.
 func (t *Target) SendCommand(
 	ctx context.Context,
 	stationID, action string,
@@ -312,7 +347,21 @@ func (t *Target) SendCommand(
 		return err
 	}
 
-	return checkConfirmations(path, answer)
+	err = checkConfirmations(path, answer)
+	if err == nil {
+		t.keepPassword(ctx, stationID, action, payload)
+
+		return nil
+	}
+
+	// CitrineOS gives the same answer for a station that it does not know and
+	// for one that is not connected.
+	rowID, lookupErr := t.stationRowID(ctx, stationID)
+	if lookupErr == nil && rowID == noID {
+		return fmt.Errorf("%w: %s", control.ErrUnknownStation, stationID)
+	}
+
+	return err
 }
 
 // setVersion remembers the OCPP version of the station.
@@ -342,17 +391,21 @@ func (t *Target) authorizationColumns(
 	ctx context.Context,
 	token control.IDToken,
 ) (map[string]any, error) {
-	if token.Account != nil {
-		return nil, fmt.Errorf("%w: CitrineOS has no API for the "+
-			"account of a driver", control.ErrNotSupported)
+	account, err := readAccount(token.Account)
+	if err != nil {
+		return nil, err
 	}
 
 	set := map[string]any{
 		fieldStatus:            token.Status,
 		"cacheExpiryDateTime":  nil,
 		"groupAuthorizationId": nil,
-		"idTokenType":          cmp.Or(token.Type, idTokenType),
-		fieldUpdatedAt:         t.timestamp(),
+		// A story can leave a transaction open.
+		"concurrentTransaction": true,
+		columnPrepaid:           account.Balance != nil,
+		columnBalance:           account.Balance,
+		columnTokenType:         cmp.Or(token.Type, idTokenType),
+		fieldUpdatedAt:          t.timestamp(),
 	}
 
 	if token.ExpiryDate != nil {
@@ -373,6 +426,54 @@ func (t *Target) authorizationColumns(
 	return set, nil
 }
 
+// account is what CitrineOS can keep about the driver of a token.
+type account struct {
+	// Balance is the credit of a prepaid card, in the currency.
+	Balance *json.Number `json:"balance"`
+	// EnergyTransfer are the energy transfer modes that the driver may use.
+	EnergyTransfer []string `json:"energyTransfer"`
+}
+
+// readAccount returns the account of a token. CitrineOS sends a driver no
+// tariff, and has no list of allowed energy transfer modes: it allows each one.
+// So only a list that has a mode of bidirectional charging is true for it.
+func readAccount(data json.RawMessage) (account, error) {
+	var read account
+
+	if data == nil {
+		return read, nil
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+
+	err := decoder.Decode(&read)
+	if err != nil {
+		return account{}, fmt.Errorf("%w: CitrineOS cannot store the account "+
+			"%s: %w", control.ErrNotSupported, data, err)
+	}
+
+	bidirectional := func(mode string) bool {
+		return strings.HasSuffix(mode, "_BPT")
+	}
+
+	if read.EnergyTransfer != nil &&
+		!slices.ContainsFunc(read.EnergyTransfer, bidirectional) {
+		return account{}, fmt.Errorf("%w: CitrineOS allows a driver each "+
+			"energy transfer mode", control.ErrNotSupported)
+	}
+
+	return read, nil
+}
+
+// lastToken returns the id token that was provisioned last, or "".
+func (t *Target) lastToken() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	return t.last
+}
+
 // insertAuthorization adds the authorization of idToken, with the columns of
 // set.
 func (t *Target) insertAuthorization(
@@ -380,8 +481,11 @@ func (t *Target) insertAuthorization(
 	idToken string,
 	set map[string]any,
 ) error {
-	set["idToken"] = idToken
-	set["isPrepaid"] = false
+	set[varIDToken] = idToken
+	if set[columnPrepaid] == nil {
+		set[columnPrepaid] = false
+	}
+
 	set[fieldTenantID] = t.cfg.TenantID
 	set[fieldCreatedAt] = set[fieldUpdatedAt]
 
@@ -401,9 +505,9 @@ func (t *Target) groupRowID(
 	}
 
 	err = t.insertAuthorization(ctx, groupID, map[string]any{
-		fieldStatus:    invalidStatus,
-		"idTokenType":  idTokenType,
-		fieldUpdatedAt: t.timestamp(),
+		fieldStatus:     invalidStatus,
+		columnTokenType: idTokenType,
+		fieldUpdatedAt:  t.timestamp(),
 	})
 	if err != nil {
 		return noID, err
@@ -489,7 +593,9 @@ func (t *Target) setCertificateNames(
 		return nil
 	}
 
-	return t.setOrganization(ctx, stationID, station.OrganizationName)
+	// The CSMS compares it with the certificate request of the station.
+	return t.setVariable(ctx, stationID,
+		"SecurityCtrlr", "OrganizationName", station.OrganizationName)
 }
 
 // setPassword stores the station's basic-auth password in CitrineOS.
@@ -508,11 +614,11 @@ func (t *Target) setPassword(
 		})
 }
 
-// setOrganization stores the variable OrganizationName of the SecurityCtrlr
-// of the station, as if the station had reported it.
-func (t *Target) setOrganization(
+// setVariable stores a variable of the station, as if the station had reported
+// it.
+func (t *Target) setVariable(
 	ctx context.Context,
-	stationID, organization string,
+	stationID, component, variable, value string,
 ) error {
 	query := url.Values{}
 	query.Set(fieldTenantID, strconv.Itoa(t.cfg.TenantID))
@@ -521,9 +627,9 @@ func (t *Target) setOrganization(
 
 	return t.confirmed(ctx, http.MethodPut,
 		"/commands/provisionStationVariables", query, map[string]any{
-			"component":         map[string]any{varName: "SecurityCtrlr"},
-			"variable":          map[string]any{varName: "OrganizationName"},
-			"variableAttribute": []any{map[string]any{"value": organization}},
+			"component":         map[string]any{varName: component},
+			"variable":          map[string]any{varName: variable},
+			"variableAttribute": []any{map[string]any{"value": value}},
 		})
 }
 

@@ -9,21 +9,30 @@
 #
 # Test credentials only. Never put real credentials in this file.
 #
-# Ports on the host:
-#   8000  REST API (the control adapter calls it)
-#   9100  OCPP-J WebSocket for OCPP 1.6, security profile 0
-#   8100  control adapter (Octane control contract, version 1)
+# Endpoints of the CSMS:
+#   http://opencpo:8000       REST API (the control adapter calls it)
+#   ws://opencpo:9100/ocpp    OCPP-J WebSocket for OCPP 1.6
+#   ws://opencpo:9201/ocpp    OCPP-J WebSocket for OCPP 2.0.1, without commands
 #
-# OpenCPO Core has no passwords and no TLS endpoint, so Octane skips the stories
-# of security profiles 1, 2 and 3. It takes OCPP 2.0.1 on another port, 9201, and
-# has no commands for it. rig/run.sh gives Octane one endpoint, so the rig is for
-# OCPP 1.6.
+# OpenCPO Core has no passwords for stations, so it has security profile 0 only.
+# Its documentation shows a TLS proxy, but security profile 2 needs a password as
+# well. A proxy here would not change a result.
 #
 # `rig/run.sh opencpo` starts it and runs stories.
 
 name: rig-opencpo
 
 services:
+  certificates:
+    extends: {file: ../services.yaml, service: certificates}
+
+  lab:
+    extends: {file: ../services.yaml, service: lab}
+
+  octane:
+    extends: {file: ../services.yaml, service: octane}
+    env_file: rig.env
+
   postgres:
     image: timescale/timescaledb:2.24.0-pg16
     environment:
@@ -45,6 +54,7 @@ services:
       retries: 10
 
   opencpo:
+    image: octane-rig/opencpo-core:b2d5ee8
     build:
       context: https://github.com/opencpo/opencpo-core.git#b2d5ee8ce9d50a1e309660d5b67bbd6c084433b0
       dockerfile_inline: |
@@ -77,9 +87,6 @@ services:
       MANAGEMENT_API_KEY: rig-only-api
       # Requests per minute. The default, 120, is too low for many stories.
       RATE_LIMIT_DEFAULT: "100000"
-    ports:
-      - "8000:8000"
-      - "9100:9100"
     healthcheck:
       # The image has no curl and no wget.
       test:
@@ -97,15 +104,14 @@ services:
         condition: service_healthy
 
   control-adapter:
-    build:
-      context: ../..
-      args:
-        ADAPTER: opencpo-adapter
+    extends: {file: ../services.yaml, service: control-adapter}
+    command: ["opencpo-adapter"]
     environment:
       OPENCPO_URL: http://opencpo:8000
       OPENCPO_API_KEY: rig-only-api
-    ports:
-      - "8100:8100"
     depends_on:
       opencpo:
         condition: service_healthy
+
+volumes:
+  tls:

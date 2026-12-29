@@ -6,21 +6,32 @@
 #
 # Test credentials only. Never put real credentials in this file.
 #
-# Ports on the host:
-#   8080  Codetics OCPP HTTP API (the control adapter calls it)
+# Endpoints of the CSMS (host name csms):
+#   8080  HTTP API (the control adapter calls it)
 #   9000  OCPP-J WebSocket, security profiles 0 and 1
-#   9443  OCPP-J WebSocket with TLS, security profiles 2 and 3
-#   8100  control adapter (Octane control contract, version 1)
+#   9443  OCPP-J WebSocket with TLS, security profiles 2 and 3, with an RSA and an
+#         ECDSA certificate
 #
 # The CSMS keeps its data in memory, so each start is an empty one.
 #
-# `rig/run.sh codetics` starts it and runs stories. It makes the TLS files that
-# the CSMS reads. The first build compiles the CSMS, which takes some minutes.
+# `rig/run.sh codetics` starts it and runs stories. The first build compiles the
+# CSMS, which takes some minutes.
 
 name: rig-codetics
 
 services:
+  certificates:
+    extends: {file: ../services.yaml, service: certificates}
+
+  lab:
+    extends: {file: ../services.yaml, service: lab}
+
+  octane:
+    extends: {file: ../services.yaml, service: octane}
+    env_file: rig.env
+
   codetics:
+    image: octane-rig/codetics:6de8f71
     build:
       # The commit of the tag 1.0.0.
       context: https://github.com/codetics-software/codetics-ocpp-rust.git#6de8f71c36c87d4626c3394e4458305e298df414
@@ -54,31 +65,45 @@ services:
       # The CSMS signs the certificates of the stations with this CA.
       OCPP_CA_CERT: /tls/ca.pem
       OCPP_CA_KEY: /tls/ca.key
+      OCPP_CSO_NAME: octaneadapters rig
       # And with this one, their certificates for ISO 15118.
       OCPP_V2G_CA_CERT: /tls/ca.pem
       OCPP_V2G_CA_KEY: /tls/ca.key
-    ports:
-      - "8080:8080"
-      - "9000:9000"
-      - "9443:9443"
+      OCPP_PKI_TRUST_STORE: /tls/ca.pem
+      # The CSMS may ask the OCSP responder of the lab.
+      OCSP_RESPONDERS: http://lab:8110/
+      # The interval of a BootNotification answer. The stories ask for 30 seconds.
+      HEARTBEAT_INTERVAL_SECS: "30"
+      # The contract certificates for ISO 15118 come from the lab.
+      OCPP_CONTRACT_POOLS: http://lab:8110/pool
+      # The drivers may use bidirectional charging.
+      ALLOW_BIDIRECTIONAL: "true"
+      RECEIPT_URL_TEMPLATE: http://csms/receipts/{pspRef}
     volumes:
-      - "../../.cache/rig/tls:/tls:ro"
+      - tls:/tls:ro
+    networks:
+      default:
+        aliases: [csms]
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health"]
       interval: 3s
       timeout: 5s
       retries: 20
+    depends_on:
+      certificates:
+        condition: service_completed_successfully
+      lab:
+        condition: service_healthy
 
   control-adapter:
-    build:
-      context: ../..
-      args:
-        ADAPTER: codetics-adapter
+    extends: {file: ../services.yaml, service: control-adapter}
+    command: ["codetics-adapter"]
     environment:
       CODETICS_API_URL: http://codetics:8080
       CODETICS_API_TOKEN: rig-only-api
-    ports:
-      - "8100:8100"
     depends_on:
       codetics:
         condition: service_healthy
+
+volumes:
+  tls:

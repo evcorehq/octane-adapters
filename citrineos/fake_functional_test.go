@@ -19,6 +19,7 @@ const (
 	insertedRow = `{"data":{"row":{"id":1}}}`
 	firstRowID  = 1
 	notSet      = 0
+	evseKey     = "evse"
 )
 
 // object is the "object" variable of a GraphQL insert.
@@ -31,6 +32,7 @@ type object struct {
 type variables struct {
 	Name    string `json:"name"`
 	IDToken string `json:"idToken"`
+	Value   string `json:"value"`
 	Object  object `json:"object"`
 }
 
@@ -60,10 +62,17 @@ type exchange struct {
 
 // fakeCitrine stands in for the CitrineOS REST and GraphQL APIs.
 type fakeCitrine struct {
-	graphQL    func(req graphQLRequest) string
-	stations   map[string]int
-	auths      map[string]int
-	restBody   string
+	graphQL  func(req graphQLRequest) string
+	stations map[string]int
+	auths    map[string]int
+	evses    map[string]int
+	// accepted holds the values that a station accepted.
+	accepted map[string]int
+	restBody string
+	// refused is a path that gets the status 400.
+	refused string
+	// failures is the number of new passwords that the CSMS fails to store.
+	failures   int
 	exchanges  []exchange
 	tokens     int
 	restStatus int
@@ -77,7 +86,11 @@ func newFake() *fakeCitrine {
 		graphQL:    nil,
 		stations:   map[string]int{},
 		auths:      map[string]int{},
+		evses:      map[string]int{},
+		accepted:   map[string]int{},
 		restBody:   "",
+		refused:    "",
+		failures:   never,
 		exchanges:  nil,
 		tokens:     notSet,
 		restStatus: notSet,
@@ -114,8 +127,34 @@ func (f *fakeCitrine) ServeHTTP(writer http.ResponseWriter, req *http.Request) {
 	case pathGraphQL:
 		f.serveGraphQL(writer, raw)
 	default:
+		if f.refused != "" && strings.HasSuffix(req.URL.Path, f.refused) {
+			writer.WriteHeader(http.StatusBadRequest)
+		}
+
+		if f.restBody == successBody && f.serveOne(writer, req.URL.Path) {
+			return
+		}
+
 		f.serveREST(writer)
 	}
+}
+
+// serveOne answers a request that gets one confirmation, not a list. It reports
+// whether path is such a request.
+func (f *fakeCitrine) serveOne(writer http.ResponseWriter, path string) bool {
+	switch {
+	case strings.HasSuffix(path, "/setStationPassword") && f.failures > never:
+		f.failures--
+
+		_, _ = io.WriteString(writer, `{"success":false}`)
+	case strings.HasSuffix(path, "/setStationPassword"),
+		strings.HasSuffix(path, "/provisionStationVariables"):
+		_, _ = io.WriteString(writer, `{"success":true}`)
+	default:
+		return false
+	}
+
+	return true
 }
 
 func (f *fakeCitrine) serveGraphQL(writer http.ResponseWriter, raw []byte) {
@@ -160,6 +199,12 @@ func (f *fakeCitrine) defaultGraphQL(req graphQLRequest) string {
 			firstRowID
 	case strings.Contains(req.Query, "insert_Authorizations_one"):
 		f.auths[vars.Object.IDToken] = len(f.auths) + firstRowID
+	case strings.Contains(req.Query, "rows: Evses"):
+		return rowsAnswer(f.evses, evseKey)
+	case strings.Contains(req.Query, "insert_Evses_one"):
+		f.evses[evseKey] = firstRowID
+	case strings.Contains(req.Query, "rows: ChangeConfigurations"):
+		return rowsAnswer(f.accepted, vars.Value)
 	default:
 	}
 

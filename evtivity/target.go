@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/evcorehq/ocpp16types"
 	"github.com/evcorehq/octaneadapters/control"
 )
 
@@ -42,6 +43,8 @@ type Target struct {
 
 	mu    sync.Mutex
 	token string
+	// last is the id token that was provisioned last.
+	last lastToken
 }
 
 var _ control.Target = (*Target)(nil)
@@ -63,6 +66,7 @@ func New(cfg Config) (*Target, error) {
 	return &Target{
 		Unsupported: control.Unsupported{}, cfg: cfg,
 		mu: sync.Mutex{}, token: "",
+		last: lastToken{text: "", kind: ""},
 	}, nil
 }
 
@@ -89,16 +93,15 @@ type station struct {
 // station by itself, when the station connects with another one. It gives a
 // connected station no lower profile, so RegisterStation waits up to 10 seconds
 // until EVtivity notices that the station disconnected.
+//
+// EVtivity compares no organizationName with the one of a client certificate,
+// so RegisterStation ignores it. The stories then show what EVtivity does with
+// a certificate of another organization.
 func (t *Target) RegisterStation(
 	ctx context.Context,
 	stationID string,
 	info control.Station,
 ) error {
-	if info.OrganizationName != "" {
-		return fmt.Errorf("%w: EVtivity stores no organizationName of a "+
-			"client certificate", control.ErrNotSupported)
-	}
-
 	security, err := securityFields(info)
 	if err != nil {
 		return err
@@ -138,6 +141,38 @@ const (
 	// disconnectPoll is the time between two requests meanwhile.
 	disconnectPoll = 200 * time.Millisecond
 )
+
+// SetBootNotification sets the onboarding status of the station, which gives
+// its BootNotification the answer: a pending station gets Pending, and a
+// blocked one Rejected. EVtivity sends the interval of its settings, so it does
+// not get the one of the answer. The stories accept each interval.
+func (t *Target) SetBootNotification(
+	ctx context.Context,
+	stationID string,
+	answer control.BootNotification,
+) error {
+	row, err := t.findStation(ctx, stationID)
+	if err != nil {
+		return err
+	}
+
+	if answer.Status == ocpp16types.RegistrationStatusAccepted {
+		return t.accept(ctx, row)
+	}
+
+	// Only a blocked station can become a pending one. EVtivity keeps a
+	// deleted station as a blocked one.
+	_, err = t.call(ctx, http.MethodDelete, stationPath(row), nil, nil)
+	if err != nil {
+		return fmt.Errorf("block the station: %w", err)
+	}
+
+	if answer.Status == ocpp16types.RegistrationStatusRejected {
+		return nil
+	}
+
+	return t.transition(ctx, row, "unblock", codeNotBlocked)
+}
 
 // setSecurity sets the security profile and the password of the station.
 // EVtivity gives a connected station no lower profile, and notices only after a
@@ -243,12 +278,10 @@ func stationPath(row station) string {
 // accept brings a station that is blocked or that waits for an approval to
 // the status "accepted".
 func (t *Target) accept(ctx context.Context, row station) error {
-	path := stationPath(row)
-
 	if row.OnboardingStatus == onboardingBlocked {
-		_, err := t.call(ctx, http.MethodPost, path+"/unblock", nil, nil)
-		if unless(err, codeNotBlocked) != nil {
-			return fmt.Errorf("unblock the station: %w", err)
+		err := t.transition(ctx, row, "unblock", codeNotBlocked)
+		if err != nil {
+			return err
 		}
 
 		row.OnboardingStatus = onboardingPending
@@ -258,9 +291,19 @@ func (t *Target) accept(ctx context.Context, row station) error {
 		return nil
 	}
 
-	_, err := t.call(ctx, http.MethodPost, path+"/approve", nil, nil)
-	if unless(err, codeNotPending) != nil {
-		return fmt.Errorf("approve the station: %w", err)
+	return t.transition(ctx, row, "approve", codeNotPending)
+}
+
+// transition changes the onboarding status of the station. The answer with the
+// code says that the station has the status already.
+func (t *Target) transition(
+	ctx context.Context,
+	row station,
+	name, done string,
+) error {
+	_, err := t.call(ctx, http.MethodPost, stationPath(row)+"/"+name, nil, nil)
+	if unless(err, done) != nil {
+		return fmt.Errorf("%s the station: %w", name, err)
 	}
 
 	return nil

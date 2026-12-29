@@ -1,6 +1,7 @@
 package control
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -168,9 +169,35 @@ func (h *handler) registerStation(
 		SerialNumber:      body.SerialNumber,
 		OrganizationName:  body.OrganizationName,
 	}
-	err := h.target.RegisterStation(
+
+	password, err := h.register(
 		req.Context(), req.PathValue(paramStationID), station)
-	writeResult(writer, http.StatusNoContent, err)
+	if err != nil || password == "" {
+		writeResult(writer, http.StatusNoContent, err)
+
+		return
+	}
+
+	//nolint:errchkjson,gosec // a string cannot fail; Octane needs the password
+	answer, _ := json.Marshal(passwordBody{Password: password})
+	writeBody(writer, http.StatusOK, answer)
+}
+
+// register registers the station, and returns the password that the CSMS made,
+// if it did.
+func (h *handler) register(
+	ctx context.Context,
+	stationID string,
+	station Station,
+) (string, error) {
+	maker, ok := h.target.(PasswordMaker)
+	if !ok {
+		//nolint:wrapcheck // the kind of the error is the answer
+		return "", h.target.RegisterStation(ctx, stationID, station)
+	}
+
+	//nolint:wrapcheck // the kind of the error is the answer
+	return maker.RegisterStationPassword(ctx, stationID, station)
 }
 
 type bootNotificationBody struct {
@@ -302,6 +329,11 @@ func writeResult(writer http.ResponseWriter, success int, err error) {
 	}
 }
 
+// passwordBody is the answer with the password that the CSMS made.
+type passwordBody struct {
+	Password string `json:"basicAuthPassword"`
+}
+
 type errorBody struct {
 	Error   string `json:"error"`
 	Message string `json:"message"`
@@ -310,8 +342,11 @@ type errorBody struct {
 func writeError(writer http.ResponseWriter, status int, code, msg string) {
 	//nolint:errchkjson // errorBody holds only strings: Marshal cannot fail
 	answer, _ := json.Marshal(errorBody{Error: code, Message: msg})
+	writeBody(writer, status, answer)
+}
 
+func writeBody(writer http.ResponseWriter, status int, body []byte) {
 	writer.Header().Set("Content-Type", "application/json")
 	writer.WriteHeader(status)
-	_, _ = writer.Write(answer)
+	_, _ = writer.Write(body)
 }

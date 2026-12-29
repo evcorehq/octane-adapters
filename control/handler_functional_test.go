@@ -179,6 +179,55 @@ func TestRegisterStation(t *testing.T) {
 	}
 }
 
+// passwordMaker is a Target whose CSMS makes the password itself.
+type passwordMaker struct {
+	*fakeTarget
+
+	password string
+}
+
+func (p passwordMaker) RegisterStationPassword(
+	ctx context.Context,
+	station string,
+	info control.Station,
+) (string, error) {
+	return p.password, p.RegisterStation(ctx, station, info)
+}
+
+// The answer has the password that the CSMS made, if it made one.
+func TestRegisterStationPasswordOfTheCSMS(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		err            error
+		password, body string
+		status         int
+	}{
+		{
+			nil, password, `{"basicAuthPassword":"` + password + jsonEnd,
+			http.StatusOK,
+		},
+		{nil, "", "", http.StatusNoContent},
+		{
+			control.ErrNotSupported, password, `"not_supported"`,
+			http.StatusNotImplemented,
+		},
+	} {
+		handler := control.NewHandler(
+			passwordMaker{newFakeTarget(test.err), test.password}, "")
+		rec := httptest.NewRecorder()
+
+		handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(),
+			http.MethodPut, pathStation, strings.NewReader(bodyStation)))
+
+		if rec.Code != test.status ||
+			!strings.Contains(rec.Body.String(), test.body) {
+			t.Errorf("answer = %d %s, want %d %s",
+				rec.Code, rec.Body, test.status, test.body)
+		}
+	}
+}
+
 // The Target learns the version of the station, and may get an action that
 // only OCPP 2.x has.
 func TestOCPP2Station(t *testing.T) {

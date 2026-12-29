@@ -3,6 +3,7 @@
 package lab_test
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -305,6 +306,90 @@ func TestProviderContracts(t *testing.T) {
 			checkContracts(t, body, test.want)
 		})
 	}
+}
+
+// A contract certificate pool answers with the messages alone.
+func TestContractPool(t *testing.T) {
+	t.Parallel()
+
+	status, body := call(t, newIssued(t).contracts.Provider(),
+		http.MethodPost, lab.PoolPath, "", poolRequest(t, installRequest))
+
+	var answer struct {
+		Status    string   `json:"status"`
+		Response  []byte   `json:"exiResponse"`
+		Responses [][]byte `json:"exiResponses"`
+	}
+
+	err := json.Unmarshal([]byte(body), &answer)
+	if status != http.StatusOK || err != nil || answer.Status != "Accepted" ||
+		!bytes.Equal(answer.Response, bytes.Join(answer.Responses, nil)) ||
+		!strings.HasPrefix(
+			string(bytes.Join(answer.Responses, nil)), installResponse) {
+		t.Errorf("status = %d, answer = %s, %v", status, body, err)
+	}
+}
+
+// EVtivity asks with paths of its own, and names no version of ISO 15118.
+func TestProviderOfEVtivity(t *testing.T) {
+	t.Parallel()
+
+	provider := newIssued(t).contracts.Provider()
+	token := logIn(t, provider)
+	_, signing := signingRequest(t)
+	exi := base64.StdEncoding.EncodeToString([]byte(updateRequest))
+
+	for _, test := range []struct{ method, path, body, want string }{
+		{
+			http.MethodPost, "/.well-known/est/simpleenroll",
+			base64.StdEncoding.EncodeToString(signing), "",
+		},
+		{http.MethodGet, "/.well-known/est/cacerts", "", ""},
+		{
+			http.MethodPost, "/ccp/getSignedContractData",
+			`{"exiRequest":"` + exi + `"}`, `"exiResponse":"gJ`,
+		},
+	} {
+		status, body := call(
+			t, provider, test.method, test.path, token, test.body)
+		if status != http.StatusOK || !strings.Contains(body, test.want) {
+			t.Errorf("%s: status = %d, %s", test.path, status, body)
+		}
+
+		status, _ = call(t, provider, test.method, test.path, "", test.body)
+		if status != http.StatusUnauthorized {
+			t.Errorf("%s without a token: status = %d", test.path, status)
+		}
+	}
+}
+
+func TestContractPoolRefuses(t *testing.T) {
+	t.Parallel()
+
+	for name, body := range map[string]string{
+		"no EXI":  poolRequest(t, "<xml>"),
+		"no JSON": "[",
+	} {
+		status, answer := call(t, newIssued(t).contracts.Provider(),
+			http.MethodPost, lab.PoolPath, "", body)
+		if status != http.StatusBadRequest {
+			t.Errorf("%s: status = %d, want 400: %s", name, status, answer)
+		}
+	}
+}
+
+// poolRequest returns the body of a request to a contract certificate pool.
+func poolRequest(t *testing.T, exi string) string {
+	t.Helper()
+
+	body, err := json.Marshal(map[string]any{
+		"iso15118SchemaVersion": namespace2, "exiRequest": []byte(exi),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(body)
 }
 
 // checkContracts checks how each response in an answer starts.

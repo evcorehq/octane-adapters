@@ -33,8 +33,8 @@ type tag struct {
 const (
 	// noTransaction makes SteVe answer Blocked.
 	noTransaction = 0
-	// oneTransaction makes SteVe answer ConcurrentTx to a second one.
-	oneTransaction = 1
+	// eachTransaction is no limit. A story can leave a transaction open.
+	eachTransaction = -1
 	// noKey is the key of a tag that SteVe does not have yet.
 	noKey = 0
 )
@@ -113,7 +113,7 @@ func checkToken(idToken string, token control.IDToken) error {
 
 func acceptedTag(idToken string) tag {
 	return tag{
-		IDTag: idToken, MaxTransactions: oneTransaction, Key: noKey,
+		IDTag: idToken, MaxTransactions: eachTransaction, Key: noKey,
 		ParentIDTag: nil, ExpiryDate: nil,
 	}
 }

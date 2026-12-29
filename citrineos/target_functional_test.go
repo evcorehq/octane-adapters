@@ -217,7 +217,7 @@ func TestRegisterStationPassword201(t *testing.T) {
 	t.Parallel()
 
 	fake := newFake()
-	fake.restBody = `{"success":true}`
+	fake.restBody = successObject
 	password := passwordText
 
 	err := newTarget(t, fake).RegisterStation(t.Context(), stationID,
@@ -583,6 +583,7 @@ func TestSendCommandErrors(t *testing.T) {
 
 	for _, test := range commandCases() {
 		fake := newFake()
+		fake.stations[stationID] = firstRowID
 		fake.restBody = test.body
 		fake.restStatus = test.status
 		target := newTarget(t, fake)
@@ -815,7 +816,7 @@ func TestRegisterStationOrganization(t *testing.T) {
 	}
 
 	fake := newFake()
-	fake.restBody = `{"success":true}`
+	fake.restBody = successObject
 
 	err := newTarget(t, fake).RegisterStation(t.Context(), stationID, station)
 	if err != nil {

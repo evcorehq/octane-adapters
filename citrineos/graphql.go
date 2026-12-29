@@ -37,6 +37,19 @@ const (
 ) {
   update_Authorizations_by_pk(pk_columns: {id: $id}, _set: $object) { id }
 }`
+	selectTransaction = `query ($name: String!, $tenant: Int!) {
+  rows: Transactions(where: {
+    ChargingStation: {ocppConnectionName: {_eq: $name}},
+    tenantId: {_eq: $tenant}, isActive: {_eq: true}
+  }, order_by: {id: desc}) { id }
+}`
+	updateTransaction = `mutation (
+  $id: Int!, $object: Transactions_set_input!
+) {
+  update_Transactions(where: {id: {_eq: $id}}, _set: $object) {
+    affected_rows
+  }
+}`
 )
 
 type graphQLError struct {
@@ -62,7 +75,7 @@ type rows struct {
 // CitrineOS does not know it.
 func (t *Target) stationRowID(ctx context.Context, name string) (int, error) {
 	return t.firstRowID(ctx, selectStation,
-		map[string]any{varName: name, "tenant": t.cfg.TenantID})
+		map[string]any{varName: name, varTenant: t.cfg.TenantID})
 }
 
 // authorizationRowID returns the CitrineOS id of the authorization for
@@ -72,7 +85,7 @@ func (t *Target) authorizationRowID(
 	idToken string,
 ) (int, error) {
 	return t.firstRowID(ctx, selectAuthorization,
-		map[string]any{"idToken": idToken, "tenant": t.cfg.TenantID})
+		map[string]any{varIDToken: idToken, varTenant: t.cfg.TenantID})
 }
 
 func (t *Target) firstRowID(

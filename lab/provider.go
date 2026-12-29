@@ -2,6 +2,7 @@ package lab
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/rand"
 	"crypto/x509"
 	"embed"
@@ -64,18 +65,28 @@ var recorded embed.FS
 //     contract certificates (use cases M01 and M02): one for ISO 15118-2, three
 //     for ISO 15118-20. The answers are recorded messages, so an EV cannot use
 //     them.
+//
+// EVtivity asks for the certificates below /.well-known/est, and sends the
+// request of a [PoolPath] to POST /ccp/getSignedContractData.
 func (c *Contracts) Provider() http.Handler {
 	token := rand.Text()
 	closed := http.NewServeMux()
-	closed.HandleFunc("POST /.well-known/cpo/simpleenroll", c.enroll)
-	closed.HandleFunc("GET /.well-known/cpo/cacerts",
-		func(writer http.ResponseWriter, _ *http.Request) {
-			writeCertificates(writer, c.cpoSubCA.Certificate, c.root)
-		})
+
+	for _, label := range []string{"cpo", "est"} {
+		closed.HandleFunc(
+			"POST /.well-known/"+label+"/simpleenroll", c.enroll)
+		closed.HandleFunc("GET /.well-known/"+label+"/cacerts",
+			func(writer http.ResponseWriter, _ *http.Request) {
+				writeCertificates(writer, c.cpoSubCA.Certificate, c.root)
+			})
+	}
+
 	closed.HandleFunc("GET /v1/root/rootCerts", c.rootCertificates)
 	closed.HandleFunc("POST /v1/ccp/signedContractData", signedContractData)
+	closed.HandleFunc("POST /ccp/getSignedContractData", contractPool)
 
 	open := http.NewServeMux()
+	open.HandleFunc("POST "+PoolPath, contractPool)
 	open.HandleFunc("POST /token",
 		func(writer http.ResponseWriter, request *http.Request) {
 			giveToken(writer, request, token)
@@ -117,7 +128,7 @@ func (c *Contracts) enroll(writer http.ResponseWriter, request *http.Request) {
 	body, err := io.ReadAll(
 		http.MaxBytesReader(writer, request.Body, maxRequestBytes))
 	if err != nil {
-		http.Error(writer, "read the request", http.StatusBadRequest)
+		http.Error(writer, errBody, http.StatusBadRequest)
 
 		return
 	}
@@ -191,6 +202,64 @@ func (c *Contracts) rootCertificates(
 	})
 }
 
+// errBody is the answer to a body that is not the JSON of the request.
+const errBody = "read the request"
+
+// PoolPath is the path of a contract certificate pool, as Codetics OCPP asks
+// one. EV Supervision Lite sends the same request, and reads one response.
+const PoolPath = "/pool"
+
+// contractPool answers the request of an EV with recorded messages, one for
+// each contract. A request without a schema is one of ISO 15118-2.
+func contractPool(writer http.ResponseWriter, request *http.Request) {
+	var question struct {
+		Request []byte `json:"exiRequest"`
+		Schema  string `json:"iso15118SchemaVersion"`
+	}
+
+	err := json.NewDecoder(
+		http.MaxBytesReader(writer, request.Body, maxRequestBytes),
+	).Decode(&question)
+	if err != nil {
+		http.Error(writer, errBody, http.StatusBadRequest)
+
+		return
+	}
+
+	recordings, ok := recordedAnswers(
+		writer, cmp.Or(question.Schema, namespace2), question.Request)
+	if ok {
+		writeJSON(writer, map[string]any{
+			"status": "Accepted", "exiResponse": recordings[first],
+			"exiResponses": recordings,
+		})
+	}
+}
+
+// recordedAnswers returns the recorded messages for the request of an EV. It
+// answers a wrong request itself, and then reports false.
+func recordedAnswers(
+	writer http.ResponseWriter,
+	namespace string,
+	request []byte,
+) ([][]byte, bool) {
+	names, err := responses(namespace, request)
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusBadRequest)
+
+		return nil, false
+	}
+
+	recordings := make([][]byte, len(names))
+
+	for index, name := range names {
+		// The files are part of the program, so reading them never fails.
+		recordings[index], _ = recorded.ReadFile("exi/" + name + ".exi")
+	}
+
+	return recordings, true
+}
+
 // signedContractData answers the request of an EV with recorded messages.
 func signedContractData(writer http.ResponseWriter, request *http.Request) {
 	var question struct {
@@ -202,15 +271,14 @@ func signedContractData(writer http.ResponseWriter, request *http.Request) {
 		http.MaxBytesReader(writer, request.Body, maxRequestBytes),
 	).Decode(&question)
 	if err != nil {
-		http.Error(writer, "read the request", http.StatusBadRequest)
+		http.Error(writer, errBody, http.StatusBadRequest)
 
 		return
 	}
 
-	names, err := responses(question.Namespace, question.Request)
-	if err != nil {
-		http.Error(writer, err.Error(), http.StatusBadRequest)
-
+	recordings, ok := recordedAnswers(
+		writer, question.Namespace, question.Request)
+	if !ok {
 		return
 	}
 
@@ -222,12 +290,10 @@ func signedContractData(writer http.ResponseWriter, request *http.Request) {
 		Message message `json:"messageDef"`
 	}
 
-	contents := make([]content, len(names))
+	contents := make([]content, len(recordings))
 
-	for index, name := range names {
-		// The files are part of the program, so reading them never fails.
-		contents[index].Message.Response, _ = recorded.ReadFile(
-			"exi/" + name + ".exi")
+	for index, recording := range recordings {
+		contents[index].Message.Response = recording
 	}
 
 	writeJSON(writer, map[string]any{

@@ -15,6 +15,9 @@ It reads its settings from the environment:
 - EVTIVITY_API_URL: the EVtivity REST API. Default "<http://api:7102>".
 - EVTIVITY_EMAIL and EVTIVITY_PASSWORD: the operator to sign in as. Required.
   The operator needs all permissions.
+- EVTIVITY_CA_CERT_FILE and EVTIVITY_CA_KEY_FILE: the PEM files of the CA with
+  which the operator signs the certificate requests of the stations. Default
+  empty: the operator signs none.
 
 It logs one line per request with log/slog, and stops on SIGINT or SIGTERM.
 

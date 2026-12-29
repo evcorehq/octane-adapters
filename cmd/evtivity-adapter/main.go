@@ -10,6 +10,9 @@
 //   - EVTIVITY_API_URL: the EVtivity REST API. Default "http://api:7102".
 //   - EVTIVITY_EMAIL and EVTIVITY_PASSWORD: the operator to sign in as.
 //     Required. The operator needs all permissions.
+//   - EVTIVITY_CA_CERT_FILE and EVTIVITY_CA_KEY_FILE: the PEM files of the CA
+//     with which the operator signs the certificate requests of the stations.
+//     Default empty: the operator signs none.
 //
 // It logs one line per request with log/slog, and stops on SIGINT or
 // SIGTERM.
@@ -18,6 +21,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"crypto/tls"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -34,6 +38,7 @@ const (
 	defaultAPIURL  = "http://api:7102" //nolint:revive // local test network
 	requestTimeout = 60 * time.Second
 	exitFailure    = 1
+	errorKey       = "error"
 )
 
 func main() {
@@ -47,7 +52,7 @@ func main() {
 	stop()
 
 	if err != nil {
-		logger.Error("evtivity-adapter stopped", "error", err)
+		logger.Error("evtivity-adapter stopped", errorKey, err)
 		os.Exit(exitFailure)
 	}
 }
@@ -73,6 +78,11 @@ func run(
 		return fmt.Errorf("configure EVtivity: %w", err)
 	}
 
+	err = signRequests(ctx, target, getenv, logger)
+	if err != nil {
+		return err
+	}
+
 	err = control.Run(ctx, target, control.RunOptions{
 		Getenv: getenv, Logger: logger, Ready: ready,
 	})
@@ -83,10 +93,35 @@ func run(
 	return nil
 }
 
+// signRequests signs the certificate requests of the stations in the
+// background, when the environment names a CA.
+func signRequests(
+	ctx context.Context,
+	target *evtivity.Target,
+	getenv func(string) string,
+	logger *slog.Logger,
+) error {
+	certFile := getenv("EVTIVITY_CA_CERT_FILE")
+	if certFile == "" {
+		return nil
+	}
+
+	ca, err := tls.LoadX509KeyPair(certFile, getenv("EVTIVITY_CA_KEY_FILE"))
+	if err != nil {
+		return fmt.Errorf("read the CA: %w", err)
+	}
+
+	go target.SignRequests(ctx, &ca, func(err error) {
+		logger.Warn("sign the certificate requests", errorKey, err)
+	})
+
+	return nil
+}
+
 // logCommand logs the outcome of a command that outlived its control call.
 func logCommand(logger *slog.Logger) func(string, string, error) {
 	return func(stationID, action string, err error) {
 		logger.Info("command finished", "station", stationID,
-			"action", action, "error", err)
+			"action", action, errorKey, err)
 	}
 }

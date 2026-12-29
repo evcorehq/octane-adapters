@@ -23,19 +23,20 @@ import (
 )
 
 const (
-	operator   = "operator@example.com"
-	secret     = "operator-password"
-	stationID  = "CP01"
-	idToken    = "AABBCC"
-	reset      = "Reset"
-	softReset  = `{"type":"Soft"}`
-	noProfile  = 0
-	none       = 0
-	downgrade  = "SECURITY_PROFILE_DOWNGRADE"
-	onboarded  = "accepted"
-	protocol16 = "ocpp1.6"
-	basicAuth  = 1
-	expired    = "2020-01-01T00:00:00Z"
+	operator     = "operator@example.com"
+	secret       = "operator-password"
+	stationID    = "CP01"
+	idToken      = "AABBCC"
+	kindISO14443 = "ISO14443"
+	reset        = "Reset"
+	softReset    = `{"type":"Soft"}`
+	noProfile    = 0
+	none         = 0
+	downgrade    = "SECURITY_PROFILE_DOWNGRADE"
+	onboarded    = "accepted"
+	protocol16   = "ocpp1.6"
+	basicAuth    = 1
+	expired      = "2020-01-01T00:00:00Z"
 
 	statusAccepted = "Accepted"
 	statusInvalid  = "Invalid"
@@ -49,6 +50,7 @@ const (
 	listTokens   = "GET /v1/tokens"          //nolint:gosec // a request
 	postToken    = "POST /v1/tokens"         //nolint:gosec // a request
 	patchToken   = "PATCH /v1/tokens/tok_1"  //nolint:gosec // a request
+	patchToken2  = "PATCH /v1/tokens/tok_2"  //nolint:gosec // a request
 	deleteToken  = "DELETE /v1/tokens/tok_1" //nolint:gosec // a request
 	listDrivers  = "GET /v1/drivers"
 	postDriver   = "POST /v1/drivers"
@@ -105,7 +107,11 @@ func (f *fakeCSMS) ServeHTTP(writer http.ResponseWriter, req *http.Request) {
 	f.calls = append(f.calls, request)
 	f.bodies[request] = string(body)
 
-	reply, known := f.answers[request]
+	reply, known := f.answers[request+"?page="+req.URL.Query().Get("page")]
+	if !known {
+		reply, known = f.answers[request]
+	}
+
 	if !known {
 		reply = refusal(http.StatusNotImplemented, "UNEXPECTED")
 	}
@@ -321,6 +327,12 @@ func TestRegisterStationPassword(t *testing.T) {
 	}
 }
 
+const (
+	tokenStart = `{"concurrentSessionLimit":100,"driverId":"drv_1",` +
+		`"expectedPrepaidBalanceCents":null,`
+	tokenEnd = `"prepaidBalanceCents":null}`
+)
+
 func TestProvisionIDToken(t *testing.T) {
 	t.Parallel()
 
@@ -329,7 +341,7 @@ func TestProvisionIDToken(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dated := token("Expired", "ISO14443")
+	dated := token("Expired", kindISO14443)
 	dated.ExpiryDate = &expiry
 
 	for name, test := range map[string]struct {
@@ -340,22 +352,22 @@ func TestProvisionIDToken(t *testing.T) {
 	}{
 		"new": {
 			token(statusAccepted, ""), noRows,
-			`{"driverId":"drv_1","expiresAt":null,"isActive":true}`,
+			tokenStart + `"expiresAt":null,"isActive":true,` + tokenEnd,
 			[]string{postToken, listDrivers, patchToken},
 		},
 		"blocked, all types": {
 			token("Blocked", ""), storedRows,
-			`{"driverId":"drv_1","expiresAt":null,"isActive":false}`,
-			[]string{listDrivers, patchToken, "PATCH /v1/tokens/tok_2"},
+			tokenStart + `"expiresAt":null,"isActive":false,` + tokenEnd,
+			[]string{listDrivers, patchToken, patchToken2},
 		},
 		"expired, one type": {
 			dated, storedRows,
-			`{"driverId":"drv_1","expiresAt":"` + expired +
-				`","isActive":true}`,
+			tokenStart + `"expiresAt":"` + expired +
+				`","isActive":true,` + tokenEnd,
 			[]string{listDrivers, patchToken},
 		},
 		"invalid": {
-			token(statusInvalid, "ISO14443"), storedRows, "",
+			token(statusInvalid, kindISO14443), storedRows, "",
 			[]string{deleteToken},
 		},
 	} {
@@ -365,7 +377,7 @@ func TestProvisionIDToken(t *testing.T) {
 			target, csms := newTarget(t, map[string]answer{
 				listTokens: ok(test.list), postToken: ok(created),
 				listDrivers: ok(oneDriver), patchToken: ok(stored),
-				"PATCH /v1/tokens/tok_2": ok(stored),
+				patchToken2: ok(stored),
 				deleteToken: refusal(
 					http.StatusNotFound, "TOKEN_NOT_FOUND"),
 			})
@@ -413,15 +425,11 @@ func TestNotSupported(t *testing.T) {
 	target, csms := newTarget(t, map[string]answer{})
 	ctx := t.Context()
 
-	organization := station(control.Version16, noProfile, nil)
-	organization.OrganizationName = "evcore"
-
 	notHex := "not hexadecimal"
 	group := token(statusAccepted, "")
 	group.GroupID = "FAMILY01"
 
 	for name, err := range map[string]error{
-		"organization": target.RegisterStation(ctx, stationID, organization),
 		"password": target.RegisterStation(ctx, stationID,
 			station(control.Version16, basicAuth, &notHex)),
 		"group": target.ProvisionIDToken(ctx, idToken, group),
@@ -553,6 +561,27 @@ func TestSendPasswordVariable(t *testing.T) {
 
 		csms.check(t, listStations, request)
 	}
+}
+
+// EVtivity gives a list in pages.
+func TestSendCommandSecondPage(t *testing.T) {
+	t.Parallel()
+
+	target, csms := newTarget(t, map[string]answer{
+		listStations + "?page=1": ok(`{"total":2,"data":[{"id":"sta_0",` +
+			`"stationId":"CP011","ocppProtocol":"ocpp1.6"}]}`),
+		listStations + "?page=2": ok(`{"total":2,"data":[{"id":"sta_1",` +
+			`"stationId":"CP01","ocppProtocol":"ocpp1.6"}]}`),
+		reset16: ok(stored),
+	})
+
+	err := target.SendCommand(
+		t.Context(), stationID, reset, json.RawMessage(softReset))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	csms.check(t, listStations, listStations, reset16)
 }
 
 func TestSendCommandErrors(t *testing.T) {

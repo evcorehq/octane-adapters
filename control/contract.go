@@ -117,8 +117,10 @@ const (
 // the same values leave the same state.
 type Target interface {
 	// RegisterStation makes the station known to the CSMS. A Target that
-	// cannot set a field of station returns [ErrNotSupported]; it never
-	// ignores the field.
+	// cannot set a field of station returns [ErrNotSupported]. It ignores only
+	// a name in the client certificate that the CSMS has no place for, because
+	// the CSMS compares the certificate with something else. For a CSMS that
+	// makes the password itself, see [PasswordMaker].
 	RegisterStation(
 		ctx context.Context,
 		stationID string,

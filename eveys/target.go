@@ -20,12 +20,16 @@ const (
 	// commandWait is how long SendCommand waits for an early refusal.
 	// Octane gives a control call 10 seconds.
 	commandWait = 2 * time.Second
+	// passwordKey is the setting of a station that has its password.
+	passwordKey = "AuthorizationKey"
+	accepted    = "Accepted"
 	// stationsPath is the path of the stations.
 	stationsPath = "/api/v1/charge-points/"
 
-	// noSecurity and basicSecurity are the security profiles without TLS.
-	noSecurity    = 0
-	basicSecurity = 1
+	// passwordProfiles is the highest security profile without a client
+	// certificate. A TLS proxy in front of the gateway makes profile 2 of
+	// profile 1.
+	passwordProfiles = 2
 )
 
 // ErrConfig means that a [Config] is not valid.
@@ -126,9 +130,8 @@ func checkStation(station control.Station) error {
 			control.ErrNotSupported, station.OCPPVersion)
 	}
 
-	if station.SecurityProfile != noSecurity &&
-		station.SecurityProfile != basicSecurity {
-		return fmt.Errorf("%w: the adapter cannot set up TLS in the gateway",
+	if station.SecurityProfile > passwordProfiles {
+		return fmt.Errorf("%w: the gateway reads no client certificate",
 			control.ErrNotSupported)
 	}
 
@@ -178,7 +181,9 @@ func (t *Target) ProvisionIDToken(
 	return nil
 }
 
-// SendCommand asks the gateway to send the action to the station.
+// SendCommand asks the gateway to send the action to the station. The gateway
+// does not store the new password in an AuthorizationKey, so SendCommand stores
+// it when the station has accepted it.
 func (t *Target) SendCommand(
 	ctx context.Context,
 	stationID, action string,
@@ -197,14 +202,7 @@ func (t *Target) SendCommand(
 
 	err = control.InBackground(ctx, commandWait,
 		func(ctx context.Context) error {
-			err := t.send(ctx, http.MethodPost, path, body)
-			if errors.Is(err, errNoAnswer) {
-				// The gateway sent the command. The story reads on the wire
-				// that the station did not answer.
-				return nil
-			}
-
-			return err
+			return t.command(ctx, stationID, path, body)
 		},
 		func(err error) { t.cfg.CommandDone(stationID, action, err) },
 	)
@@ -213,6 +211,31 @@ func (t *Target) SendCommand(
 	}
 
 	return nil
+}
+
+// command sends a command, and stores a password that the station accepted.
+func (t *Target) command(
+	ctx context.Context,
+	stationID, path string,
+	body map[string]any,
+) error {
+	status, err := t.ask(ctx, http.MethodPost, path, body)
+	if errors.Is(err, errNoAnswer) {
+		// The gateway sent the command. The story reads on the wire that the
+		// station did not answer.
+		return nil
+	}
+
+	// The names of keys are the same in upper and lower case.
+	key, isKey := body["key"].(string)
+	password, isText := body["value"].(string)
+
+	if err == nil && isKey && isText && status == accepted &&
+		strings.EqualFold(key, passwordKey) {
+		return t.setPassword(ctx, stationID, password)
+	}
+
+	return err
 }
 
 // known tells whether the station is registered.

@@ -29,14 +29,17 @@
 // gateway, so the step fails.
 //
 // The gateway does not store a new AuthorizationKey that a station accepts. An
-// operator sets it again on the credentials path. The adapter does not do that
-// in its place, so a story of a password change fails.
+// operator sets it again on the credentials path, so the adapter does that when
+// the station has accepted the command.
+//
+// The gateway has no TLS. Its guide puts a proxy in front, so a station of
+// security profile 2 is one of profile 1 behind that proxy.
 //
 // The gateway has no API for these steps, so they get
 // [github.com/evcorehq/octaneadapters/control.ErrNotSupported]:
 //
-//   - A station of another OCPP version than 1.6, and the security profiles 2
-//     and 3.
+//   - A station of another OCPP version than 1.6, and security profile 3: the
+//     gateway reads no client certificate.
 //   - A password that is not text, and a password for a station that has never
 //     connected. The gateway stores none before that.
 //   - DeleteCertificate. The gateway wants the SHA-256 of the whole
@@ -57,4 +60,7 @@
 //   - EVEYS_OCPP_OCPP_CFG_POST_BOOT_PUSH_ENABLED should be false. With the
 //     push, the gateway sends nine ChangeConfiguration requests to each station
 //     after each boot, next to the command of a story.
+//   - EVEYS_OCPP_IP_RATE_LIMIT_REQUESTS_PER_MINUTE must be high when all
+//     stations have one address. The default blocks an address for an hour
+//     after 100 connections in a minute.
 package eveys

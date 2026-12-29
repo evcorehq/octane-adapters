@@ -1,0 +1,95 @@
+# The services of our side, the same for each CSMS. rig/<csms>/compose.yaml
+# extends them.
+#
+# Nothing here has a port on the host: the services talk over the network of
+# Docker, so the rigs of several CSMSs can run at the same time.
+
+services:
+  # Makes new TLS files for the run (rig/make-certificates.sh lists them).
+  certificates:
+    image: octane-rig:local
+    build:
+      context: ..
+      dockerfile: rig/Dockerfile
+      args:
+        OCTANE_COMMIT: ${OCTANE_COMMIT:-}
+    command: ["/rig/make-certificates.sh", "/tls"]
+    volumes:
+      - tls:/tls
+
+  # The other parties of some stories: OCSP responder, contract certificate
+  # provider and log server (docs/lab.md).
+  lab:
+    image: octane-rig:local
+    command: ["lab"]
+    environment:
+      LAB_LISTEN_ADDRESS: 0.0.0.0:8110
+      LAB_TLS_LISTEN_ADDRESS: 0.0.0.0:8111
+      LAB_RESPONDER_URL: http://lab:8110/ocsp
+      LAB_HOST: lab:8110
+      LAB_TLS_HOST: lab:8111
+      LAB_V2G_CA_CERT_FILE: /tls/ca.pem
+      LAB_V2G_CA_KEY_FILE: /tls/ca.key
+      LAB_TLS_CERT_FILE: /tls/rsa.pem
+      LAB_TLS_KEY_FILE: /tls/rsa.key
+    volumes:
+      - tls:/tls:ro
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8110/values.json"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    depends_on:
+      certificates:
+        condition: service_completed_successfully
+
+  # The adapter. Each CSMS sets the command and the environment.
+  control-adapter:
+    image: octane-rig:local
+    environment:
+      CONTROL_LISTEN_ADDRESS: 0.0.0.0:8100
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8100"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    # A program that ends stops "docker compose up --wait", unless another
+    # service waits for it.
+    depends_on:
+      certificates:
+        condition: service_completed_successfully
+
+  # Terminates TLS in front of a CSMS that has no TLS of its own and whose
+  # documentation says to use a proxy. Each CSMS sets RIG_UPSTREAM.
+  tls-proxy:
+    image: nginx:1.29.4-alpine
+    volumes:
+      - tls:/tls:ro
+      - ./tls-proxy.conf.template:/etc/nginx/templates/default.conf.template:ro
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "9443"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    networks:
+      default:
+        aliases: [csms]
+    depends_on:
+      certificates:
+        condition: service_completed_successfully
+
+  # Runs the stories (rig/stories.sh). It starts only when run.sh asks for it.
+  octane:
+    image: octane-rig:local
+    profiles: [stories]
+    command: ["/rig/stories.sh"]
+    environment:
+      RIG_VERSION: ${RIG_VERSION:-}
+      RIG_FILTER: ${RIG_FILTER:-}
+      RIG_USER: ${RIG_USER:-0:0}
+    volumes:
+      - tls:/tls:ro
+      - ${RIG_RESULTS:-../results}:/results
+
+volumes:
+  tls:
