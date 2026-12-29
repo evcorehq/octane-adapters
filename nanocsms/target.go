@@ -150,7 +150,7 @@ func (t *Target) SendCommand(
 	stationID, action string,
 	payload json.RawMessage,
 ) error {
-	if isSecurityAction(action) {
+	if !isAction(action) {
 		return fmt.Errorf("%w: nano-csms has no schema for %s",
 			control.ErrNotSupported, action)
 	}
@@ -182,13 +182,18 @@ func (t *Target) known(stationID string) bool {
 	return t.registered[stationID]
 }
 
-// isSecurityAction reports whether the action is one of the OCPP 1.6 Security
-// Whitepaper. nano-csms has only the schemas of OCPP 1.6 itself.
-func isSecurityAction(action string) bool {
+// isAction reports whether nano-csms has a schema for the action. It has the
+// ones that a central system sends in OCPP 1.6, without the Security
+// Whitepaper.
+func isAction(action string) bool {
 	switch action {
-	case "CertificateSigned", "DeleteCertificate", "ExtendedTriggerMessage",
-		"GetInstalledCertificateIds", "GetLog", "InstallCertificate",
-		"SignedUpdateFirmware":
+	case "CancelReservation", "ChangeAvailability", "ChangeConfiguration",
+		"ClearCache", "ClearChargingProfile", "DataTransfer",
+		"GetCompositeSchedule", "GetConfiguration", "GetDiagnostics",
+		"GetLocalListVersion", "RemoteStartTransaction",
+		"RemoteStopTransaction", "ReserveNow", "Reset", "SendLocalList",
+		"SetChargingProfile", "TriggerMessage", "UnlockConnector",
+		"UpdateFirmware":
 		return true
 	default:
 		return false

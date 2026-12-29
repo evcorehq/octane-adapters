@@ -223,6 +223,9 @@ func TestTarget_SendCommand_Answer(t *testing.T) {
 		"Security Whitepaper": {
 			control.ErrNotSupported, stationID, "GetLog", http.StatusOK,
 		},
+		"OCPP 2.0.1": {
+			control.ErrNotSupported, stationID, "SetVariables", http.StatusOK,
+		},
 	} {
 		target := newTarget(t, answer(test.status, "{}"), noCommand(t))
 
