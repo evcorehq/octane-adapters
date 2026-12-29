@@ -84,9 +84,15 @@ jobs:
         adapter:
           - citrineos-adapter
           - codetics-adapter
+          - dallmann-adapter
           - evtivity-adapter
+          - homeassistant-adapter
+          - iobroker-adapter
           - lab
+          - ocppcs-adapter
           - ocppmanager-adapter
+          - opencpo-adapter
+          - savekar-adapter
           - steve-adapter
     env:
       IMAGE: ghcr.io/evcorehq/octane-adapters/${{ matrix.adapter }}

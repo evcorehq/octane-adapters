@@ -1,0 +1,111 @@
+# OpenCPO Core with its control adapter, for Octane.
+#
+# OpenCPO Core publishes no image and no release, so Docker builds it here from
+# the source of one commit. The build leaves out the Docker programs that the
+# Dockerfile of OpenCPO Core adds for its own update. It takes the Python packages
+# as they were on the day of the commit, so that each build is the same. Nothing
+# of OpenCPO Core is copied into this repository or changed. It is under the
+# Apache License 2.0.
+#
+# Test credentials only. Never put real credentials in this file.
+#
+# Ports on the host:
+#   8000  REST API (the control adapter calls it)
+#   9100  OCPP-J WebSocket for OCPP 1.6, security profile 0
+#   8100  control adapter (Octane control contract, version 1)
+#
+# OpenCPO Core has no passwords and no TLS endpoint, so Octane skips the stories
+# of security profiles 1, 2 and 3. It takes OCPP 2.0.1 on another port, 9201, and
+# has no commands for it. rig/run.sh gives Octane one endpoint, so the rig is for
+# OCPP 1.6.
+#
+# `rig/run.sh opencpo` starts it and runs stories.
+
+name: rig-opencpo
+
+services:
+  postgres:
+    image: timescale/timescaledb:2.24.0-pg16
+    environment:
+      POSTGRES_DB: ocpp
+      POSTGRES_USER: ocpp
+      POSTGRES_PASSWORD: rig-only-db
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=ocpp"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+
+  opencpo:
+    build:
+      context: https://github.com/opencpo/opencpo-core.git#b2d5ee8ce9d50a1e309660d5b67bbd6c084433b0
+      dockerfile_inline: |
+        FROM python:3.12-slim
+        WORKDIR /app
+        COPY . .
+        RUN pip install --no-cache-dir uv==0.9.18 && \
+            uv pip install --system --no-cache --exclude-newer 2026-07-05 \
+              --requirement requirements.txt
+        CMD ["python", "-u", "main.py"]
+    # The database is empty at each start, so the schema comes first.
+    command:
+      - sh
+      - -c
+      - >-
+        python -c 'import os, psycopg2;
+        c = psycopg2.connect(host=os.environ["PG_HOST"], dbname=os.environ["PG_NAME"],
+        user=os.environ["PG_USER"], password=os.environ["PG_PASSWORD"]);
+        c.autocommit = True;
+        c.cursor().execute(open("db/schema.sql").read())' &&
+        exec python -u main.py
+    environment:
+      PG_HOST: postgres
+      PG_PORT: "5432"
+      PG_NAME: ocpp
+      PG_USER: ocpp
+      PG_PASSWORD: rig-only-db
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      MANAGEMENT_API_KEY: rig-only-api
+      # Requests per minute. The default, 120, is too low for many stories.
+      RATE_LIMIT_DEFAULT: "100000"
+    ports:
+      - "8000:8000"
+      - "9100:9100"
+    healthcheck:
+      # The image has no curl and no wget.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as r; r.urlopen('http://localhost:8000/health')"
+      interval: 3s
+      timeout: 5s
+      retries: 40
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  control-adapter:
+    build:
+      context: ../..
+      args:
+        ADAPTER: opencpo-adapter
+    environment:
+      OPENCPO_URL: http://opencpo:8000
+      OPENCPO_API_KEY: rig-only-api
+    ports:
+      - "8100:8100"
+    depends_on:
+      opencpo:
+        condition: service_healthy

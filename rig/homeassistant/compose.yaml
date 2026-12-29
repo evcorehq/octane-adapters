@@ -1,0 +1,67 @@
+# Home Assistant with its OCPP integration and its control adapter, for Octane.
+#
+# The OCPP integration, https://github.com/lbbrhzn/ocpp, is not a part of Home
+# Assistant, so Docker adds it here to the official image of Home Assistant. The
+# versions are pinned. Nothing of either is copied into this repository or
+# changed. Home Assistant is under the Apache License 2.0, and the integration is
+# under the MIT License.
+#
+# Home Assistant adds a charger only after it has connected, when a person fills
+# in a form. storage/ has the result of that: an administrator with an access
+# token, and the stations CP01 and OCTANE-CHECK, with two connectors each.
+#
+# Test credentials only. Never put real credentials in this file or in storage/.
+#
+# Ports on the host:
+#   8123  REST API (the control adapter calls it)
+#   9000  OCPP-J WebSocket for OCPP 1.6, 2.0.1 and 2.1, security profile 0
+#   8100  control adapter (Octane control contract, version 1)
+#
+# The integration has a password for each charger and TLS for all of them, but no
+# API to set them. The rig does not turn them on, so Octane skips the stories of
+# security profiles 1, 2 and 3.
+#
+# `rig/run.sh homeassistant` starts it and runs stories.
+
+name: rig-homeassistant
+
+services:
+  homeassistant:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM homeassistant/home-assistant:2026.12.4
+        # The release v0.15.1.
+        ADD https://github.com/lbbrhzn/ocpp.git#6c139ba193aa4cac4e12c9568bf1318054e27aa4 /tmp/ocpp
+        RUN pip install --no-cache-dir ocpp==2.1.0 && \
+            mkdir -p /config/custom_components && \
+            mv /tmp/ocpp/custom_components/ocpp /config/custom_components/ && \
+            rm -r /tmp/ocpp
+        COPY configuration.yaml /config/
+        COPY storage /config/.storage
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    healthcheck:
+      # The REST API answers, and the integration listens, on IPv4 only.
+      test:
+        - CMD-SHELL
+        - curl -so /dev/null http://127.0.0.1:8123/api/ && nc -z 127.0.0.1 9000
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+  control-adapter:
+    build:
+      context: ../..
+      args:
+        ADAPTER: homeassistant-adapter
+    environment:
+      HOMEASSISTANT_URL: http://homeassistant:8123
+      # The access token in storage/auth. It works only for this rig.
+      HOMEASSISTANT_TOKEN: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJvY3RhbmUiLCJpYXQiOjE3NjcyMjU2MDAsImV4cCI6MjA4MjU4NTYwMH0.n2wfE90dsXIBJOvUmxMnR736zqrzMhhZKMUk-fx4wVo
+    ports:
+      - "8100:8100"
+    depends_on:
+      homeassistant:
+        condition: service_healthy
