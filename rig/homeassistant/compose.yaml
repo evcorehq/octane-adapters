@@ -43,10 +43,10 @@ services:
       - "8123:8123"
       - "9000:9000"
     healthcheck:
-      # The REST API answers, and the integration listens.
+      # The REST API answers, and the integration listens, on IPv4 only.
       test:
         - CMD-SHELL
-        - curl -so /dev/null http://localhost:8123/api/ && nc -z localhost 9000
+        - curl -so /dev/null http://127.0.0.1:8123/api/ && nc -z 127.0.0.1 9000
       interval: 3s
       timeout: 5s
       retries: 60
