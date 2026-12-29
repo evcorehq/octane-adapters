@@ -3,6 +3,7 @@
 package evtivity_test
 
 import (
+	"context"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/evcorehq/ocpp16types"
 	"github.com/evcorehq/octaneadapters/control"
@@ -28,6 +30,8 @@ const (
 	reset      = "Reset"
 	softReset  = `{"type":"Soft"}`
 	noProfile  = 0
+	none       = 0
+	downgrade  = "SECURITY_PROFILE_DOWNGRADE"
 	onboarded  = "accepted"
 	protocol16 = "ocpp1.6"
 	basicAuth  = 1
@@ -83,9 +87,12 @@ func stations(status, protocol string) answer {
 // fakeCSMS answers the requests that it knows, and keeps all of them.
 type fakeCSMS struct {
 	answers map[string]answer
-	bodies  map[string]string
-	calls   []string
-	mu      sync.Mutex
+	// refusals counts the requests that get SECURITY_PROFILE_DOWNGRADE before
+	// the one in answers.
+	refusals map[string]int
+	bodies   map[string]string
+	calls    []string
+	mu       sync.Mutex
 }
 
 func (f *fakeCSMS) ServeHTTP(writer http.ResponseWriter, req *http.Request) {
@@ -103,6 +110,12 @@ func (f *fakeCSMS) ServeHTTP(writer http.ResponseWriter, req *http.Request) {
 		reply = refusal(http.StatusNotImplemented, "UNEXPECTED")
 	}
 
+	if f.refusals[request] > none {
+		f.refusals[request]--
+
+		reply = refusal(http.StatusBadRequest, downgrade)
+	}
+
 	writer.WriteHeader(reply.status)
 	_, _ = io.WriteString(writer, reply.body)
 }
@@ -118,7 +131,8 @@ func newTarget(
 	}
 
 	csms := &fakeCSMS{
-		answers: answers, bodies: map[string]string{}, calls: nil,
+		answers: answers, refusals: map[string]int{},
+		bodies: map[string]string{}, calls: nil,
 		mu: sync.Mutex{},
 	}
 	server := httptest.NewServer(csms)
@@ -233,6 +247,47 @@ func TestRegisterStation(t *testing.T) {
 				`{"ocppProtocol":"ocpp1.6","stationId":"CP01"}`)
 			csms.checkBody(t, patchStation, `{"securityProfile":0}`)
 		})
+	}
+}
+
+// EVtivity can take a station for connected for a moment after it disconnected,
+// and gives a connected station no lower security profile.
+func TestRegisterStationDisconnecting(t *testing.T) {
+	t.Parallel()
+
+	target, csms := newTarget(t, map[string]answer{
+		postStation:  ok(stored),
+		listStations: stations(onboarded, protocol16),
+		patchStation: ok(stored),
+	})
+	calls := []string{postStation, listStations, patchStation, patchStation}
+	csms.refusals[patchStation]++
+
+	err := target.RegisterStation(t.Context(), stationID,
+		station(control.Version16, noProfile, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	csms.check(t, calls...)
+}
+
+func TestRegisterStationStaysConnected(t *testing.T) {
+	t.Parallel()
+
+	target, _ := newTarget(t, map[string]answer{
+		postStation:  ok(stored),
+		listStations: stations(onboarded, protocol16),
+		patchStation: refusal(http.StatusBadRequest, downgrade),
+	})
+
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+
+	err := target.RegisterStation(ctx, stationID,
+		station(control.Version16, noProfile, nil))
+	if !errors.Is(err, control.ErrCSMSRefused) {
+		t.Errorf("RegisterStation() = %v, want ErrCSMSRefused", err)
 	}
 }
 
