@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/evcorehq/octaneadapters/control"
 )
@@ -120,13 +121,46 @@ func (t *Target) RegisterStation(
 		return err
 	}
 
-	_, err = t.call(ctx, http.MethodPatch,
-		stationPath(row), security, nil)
+	err = t.setSecurity(ctx, row, security)
 	if err != nil {
 		return fmt.Errorf("set the security of the station: %w", err)
 	}
 
 	return nil
+}
+
+const (
+	// disconnectWait is how long a station can stay connected in EVtivity
+	// after it closed its connection.
+	disconnectWait = 10 * time.Second
+	// disconnectPoll is the time between two requests meanwhile.
+	disconnectPoll = 200 * time.Millisecond
+)
+
+// setSecurity sets the security profile and the password of the station.
+// EVtivity gives a connected station no lower profile, and notices only after a
+// moment that a station disconnected. So setSecurity asks again until then.
+func (t *Target) setSecurity(
+	ctx context.Context,
+	row station,
+	security map[string]any,
+) error {
+	deadline := time.After(disconnectWait)
+
+	for {
+		_, err := t.call(ctx, http.MethodPatch, stationPath(row), security, nil)
+		if !hasCode(err, codeDowngrade) {
+			return err
+		}
+
+		select {
+		case <-ctx.Done():
+			return err
+		case <-deadline:
+			return err
+		case <-time.After(disconnectPoll):
+		}
+	}
 }
 
 // securityFields are the members of a station that set its security.
