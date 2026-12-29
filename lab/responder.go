@@ -58,7 +58,7 @@ func (c *Contracts) respond(body []byte) ([]byte, error) {
 	answer := ocsp.Response{ //nolint:exhaustruct_v5 // defaults
 		Status:       ocsp.Unknown,
 		SerialNumber: request.SerialNumber,
-		IssuerHash:   crypto.SHA256,
+		IssuerHash:   request.HashAlgorithm,
 		ThisUpdate:   now.Add(-clockSkew),
 		NextUpdate:   now.Add(responseLifetime),
 	}
