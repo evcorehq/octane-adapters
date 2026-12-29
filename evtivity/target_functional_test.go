@@ -44,6 +44,8 @@ const (
 
 	login        = "POST /v1/auth/login"
 	listStations = "GET /v1/stations"
+	// firstStation is the start of the list with one station.
+	firstStation = `{"data":[{"id":"sta_1","stationId":"CP01",`
 	postStation  = "POST /v1/stations"
 	patchStation = "PATCH /v1/stations/sta_1"
 	unblock      = "POST /v1/stations/sta_1/unblock"
@@ -482,7 +484,7 @@ func TestSendSecurityCommand(t *testing.T) {
 		change      = "ChangeConfiguration"
 	)
 
-	online := ok(`{"data":[{"id":"sta_1","stationId":"CP01",` +
+	online := ok(firstStation +
 		`"ocppProtocol":"ocpp1.6","isOnline":true}]}`)
 
 	for name, test := range map[string]struct {
@@ -552,7 +554,7 @@ func TestSendPasswordVariable(t *testing.T) {
 		password + "," + password: command,
 	} {
 		target, csms := newTarget(t, map[string]answer{
-			listStations: ok(`{"data":[{"id":"sta_1","stationId":"CP01",` +
+			listStations: ok(firstStation +
 				`"ocppProtocol":"ocpp2.1","isOnline":true}]}`),
 			setPassword: ok(stored), command: ok(stored),
 		})
@@ -763,7 +765,7 @@ func TestSendPasswordVariableFields(t *testing.T) {
 		"component": {control.ErrNotSupported, `,"instance":"X"`, ""},
 	} {
 		target, csms := newTarget(t, map[string]answer{
-			listStations: ok(`{"data":[{"id":"sta_1","stationId":"CP01",` +
+			listStations: ok(firstStation +
 				`"ocppProtocol":"ocpp2.0.1","isOnline":true}]}`),
 			setPassword: ok(stored),
 		})
