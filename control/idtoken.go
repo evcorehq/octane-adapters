@@ -20,15 +20,22 @@ var (
 	// errOnly16 is the answer to a token of OCPP 2.x with a parentIdTag.
 	errOnly16 = errors.New("parentIdTag: only OCPP 1.6 has it")
 	// errOnly2 is the answer to an idTag with fields of an IdTokenType.
-	errOnly2 = errors.New("type and groupId: OCPP 1.6 has neither")
+	errOnly2 = errors.New("type and groupIdToken: OCPP 1.6 has neither")
 	// errOnly21 is the answer to a token of another version with an account.
 	errOnly21 = errors.New("account: only OCPP 2.1 has it")
+	// errNoGroup is the answer to a groupIdToken without an idToken. The spec
+	// allows an empty one for the type NoAuthorization only, which is no group.
+	errNoGroup = errors.New("idToken: is required")
 	// errNoType is the answer to a token of OCPP 2.x without a type.
 	errNoType = errors.New("type: is required in OCPP 2.x")
 )
 
-// wrongID is the message about the id token in the path.
-const wrongID = "idTag: %w"
+const (
+	// wrongID is the message about the idTag in the path.
+	wrongID = "idTag: %w"
+	// wrongBodyID is the message about the idToken of an IdTokenType.
+	wrongBodyID = "idToken: %w"
+)
 
 type idTokenBody struct {
 	OCPPVersion string  `json:"ocppVersion"`
@@ -36,9 +43,15 @@ type idTokenBody struct {
 	ExpiryDate  *string `json:"expiryDate"`
 	ParentIDTag *string `json:"parentIdTag"`
 	Type        *string `json:"type"`
-	GroupID     *string `json:"groupId"`
+	// GroupIDToken is an IdTokenType, as in the IdTokenInfoType of OCPP 2.x.
+	GroupIDToken *groupIDToken `json:"groupIdToken"`
 	// Account is a JSON object of OCPP 2.1.
 	Account map[string]json.RawMessage `json:"account"`
+}
+
+type groupIDToken struct {
+	IDToken string `json:"idToken"`
+	Type    string `json:"type"`
 }
 
 func (h *handler) provisionIDToken(
@@ -95,8 +108,12 @@ func parseIDTokenBody(idToken string, body idTokenBody) (IDToken, error) {
 	token := IDToken{
 		OCPPVersion: body.OCPPVersion, Status: body.Status,
 		ExpiryDate: expiry, Type: valueOf(body.Type),
-		GroupID: valueOf(body.GroupID) + valueOf(body.ParentIDTag),
-		Account: nil,
+		GroupID: valueOf(body.ParentIDTag), GroupType: "", Account: nil,
+	}
+
+	if body.GroupIDToken != nil {
+		token.GroupID = body.GroupIDToken.IDToken
+		token.GroupType = body.GroupIDToken.Type
 	}
 
 	if body.Account != nil {
@@ -119,7 +136,7 @@ func valueOf(text *string) string {
 // checkIDToken16 checks an idTag and its IdTagInfo (OCPP 1.6, sections 7.27 and
 // 7.28).
 func checkIDToken16(idToken string, body idTokenBody) error {
-	if body.Type != nil || body.GroupID != nil {
+	if body.Type != nil || body.GroupIDToken != nil {
 		return errOnly2
 	}
 
@@ -145,8 +162,6 @@ func checkIDToken16(idToken string, body idTokenBody) error {
 type rules2 struct {
 	// idToken checks an IdTokenType with this idToken and type.
 	idToken func(idToken, kind string) error
-	// group checks the idToken of a groupIdToken.
-	group func(groupID string) error
 	// status checks an AuthorizationStatusEnumType.
 	status func(status string) error
 	// dateTime checks a cacheExpiryDateTime.
@@ -181,8 +196,32 @@ func checkIDToken2(idToken string, body idTokenBody, rules rules2) error {
 
 	return errors.Join(
 		checkOptional("expiryDate", body.ExpiryDate, rules.dateTime),
-		checkOptional("groupId", body.GroupID, rules.group),
+		checkGroup(body.GroupIDToken, rules),
 	)
+}
+
+// checkGroup checks the groupIdToken, an IdTokenType like the id token.
+func checkGroup(group *groupIDToken, rules rules2) error {
+	if group == nil {
+		return nil
+	}
+
+	var err error
+
+	switch {
+	case group.IDToken == "":
+		err = errNoGroup
+	case group.Type == "":
+		err = errNoType
+	default:
+		err = rules.idToken(group.IDToken, group.Type)
+	}
+
+	if err != nil {
+		return fmt.Errorf("groupIdToken: %w", err)
+	}
+
+	return nil
 }
 
 // checkOptional checks the value of a member that the request can leave out.
@@ -208,7 +247,6 @@ func checkOptional(
 func rules201() rules2 {
 	return rules2{
 		idToken: idTokenType201,
-		group:   checkWith(ocpp201types.NewIdentifierString36),
 		status: checkWith(
 			ocpp201types.ParseAuthorizationStatusEnumType),
 		dateTime: checkWith(ocpp201types.NewDateTime),
@@ -220,7 +258,6 @@ func rules201() rules2 {
 func rules21() rules2 {
 	return rules2{
 		idToken: idTokenType21,
-		group:   checkWith(ocpp21types.NewIdentifierString255),
 		status: checkWith(
 			ocpp21types.ParseAuthorizationStatusEnumType),
 		dateTime: checkWith(ocpp21types.NewDateTime),
@@ -239,7 +276,7 @@ func checkWith[T any](construct func(string) (T, error)) func(string) error {
 func idTokenType201(idToken, kind string) error {
 	identifier, err := ocpp201types.NewIdentifierString36(idToken)
 	if err != nil {
-		return fmt.Errorf(wrongID, err)
+		return fmt.Errorf(wrongBodyID, err)
 	}
 
 	typ, err := ocpp201types.ParseIdTokenEnumType(kind)
@@ -251,7 +288,7 @@ func idTokenType201(idToken, kind string) error {
 		IdToken: identifier, Type: typ, AdditionalInfo: nil, CustomData: nil,
 	})
 	if err != nil {
-		return fmt.Errorf(wrongID, err)
+		return fmt.Errorf(wrongBodyID, err)
 	}
 
 	return nil
@@ -260,7 +297,7 @@ func idTokenType201(idToken, kind string) error {
 func idTokenType21(idToken, kind string) error {
 	identifier, err := ocpp21types.NewIdentifierString255(idToken)
 	if err != nil {
-		return fmt.Errorf(wrongID, err)
+		return fmt.Errorf(wrongBodyID, err)
 	}
 
 	typ, err := ocpp21types.NewString20(kind)
@@ -272,7 +309,7 @@ func idTokenType21(idToken, kind string) error {
 		IdToken: identifier, Type: typ, AdditionalInfo: nil, CustomData: nil,
 	})
 	if err != nil {
-		return fmt.Errorf(wrongID, err)
+		return fmt.Errorf(wrongBodyID, err)
 	}
 
 	return nil

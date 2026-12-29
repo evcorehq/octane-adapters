@@ -89,8 +89,8 @@ Write one method at a time. Remove a method that your CSMS has no API for:
 `control.Unsupported` then answers for it.
 
 Package `control` has checked the request before it calls your method. A status
-is one of the spec, an action is one that a CSMS sends, and a payload is a JSON
-object.
+is one of the spec, an action is one that a CSMS sends in that OCPP version,
+and a payload is a JSON object.
 
 Four rules hold for each method:
 
@@ -151,7 +151,8 @@ step. The CSMS did send the command.
 ### Passwords
 
 In OCPP 1.6 `BasicAuthPassword` holds the bytes of the password in hexadecimal
-digits. In OCPP 2.0.1 and 2.1 it is the text that the station sends.
+digits: 16 to 20 bytes. In OCPP 2.0.1 and 2.1 it is the text that the station
+sends: a passwordString of 16 to 64 characters. Package `control` has checked it.
 
 ## 4. Test it without the CSMS
 
@@ -393,7 +394,7 @@ the first thing that the person checks:
 | | `Interval` | | | |
 | `ProvisionIDToken` | id, `OCPPVersion`, `Status` | | | |
 | | `ExpiryDate` | | | |
-| | `Type` (OCPP 2.x), `GroupID`, `Account` (2.1) | | | |
+| | `Type` and `GroupType` (OCPP 2.x), `GroupID`, `Account` (2.1) | | | |
 | `SendCommand` | the path for each action, in each OCPP version | | | |
 | | the members of each payload | | | |
 | `LimitTransaction`, `ProvideChargingProfiles`, `Pay`, `ScanQRCode` | OCPP 2.1 only | | | |

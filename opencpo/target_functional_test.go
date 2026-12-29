@@ -125,6 +125,7 @@ func idToken(t *testing.T, status, expiry string) control.IDToken {
 		ExpiryDate:  nil,
 		Type:        "",
 		GroupID:     "",
+		GroupType:   "",
 		Account:     nil,
 	}
 

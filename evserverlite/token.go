@@ -16,6 +16,9 @@ const (
 	expired = "Expired"
 	invalid = "Invalid"
 
+	// groupType is the type of each groupIdToken that the server sends.
+	groupType = "Central"
+
 	tokensPath = "/tokens"
 	// longExpired is the expiry date of an Expired token that has none.
 	longExpired = "2020-01-01T00:00:00Z"
@@ -85,6 +88,9 @@ func checkToken(tag string, token control.IDToken, now time.Time) error {
 		token.Account != nil:
 		return fmt.Errorf("%w: an id token of this type, or with an account",
 			control.ErrNotSupported)
+	case token.GroupType != "" && token.GroupType != groupType:
+		return fmt.Errorf("%w: the server sends each group with the type %s",
+			control.ErrNotSupported, groupType)
 	case !keepsStatus(token, now):
 		return fmt.Errorf("%w: status %s with these fields",
 			control.ErrNotSupported, token.Status)

@@ -84,6 +84,7 @@ func idToken(
 		OCPPVersion: control.Version16,
 		Status:      status,
 		GroupID:     groupID,
+		GroupType:   "",
 		ExpiryDate:  expiry,
 		Type:        "",
 		Account:     nil,

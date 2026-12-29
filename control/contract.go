@@ -83,6 +83,9 @@ type IDToken struct {
 	// GroupID is the group of the token: parentIdTag in OCPP 1.6, the id of
 	// groupIdToken in OCPP 2.x. It is empty when not set.
 	GroupID string
+	// GroupType is the type of groupIdToken in OCPP 2.x, which is required
+	// there. It is empty in OCPP 1.6 and without a group.
+	GroupType string
 	// Account is what the CSMS keeps about the driver of the token in OCPP
 	// 2.1, a JSON object as Octane ADR 0031 describes it: the balance of a
 	// prepaid card, the tariff and the allowed energy transfer modes. It is
@@ -142,9 +145,8 @@ type Target interface {
 		token IDToken,
 	) error
 	// SendCommand asks the CSMS to send the action to the station with
-	// the request payload. action is one that a CSMS sends in OCPP 1.6,
-	// OCPP 2.0.1 or OCPP 2.1. The version of the station tells which payload
-	// it is.
+	// the request payload. action is one that a CSMS sends in the OCPP
+	// version of the request, which is the version of the station.
 	SendCommand(
 		ctx context.Context,
 		stationID, action string,
@@ -179,11 +181,17 @@ type Target interface {
 	ScanQRCode(ctx context.Context, stationID string, code QRCode) error
 }
 
-// isCSMSAction reports whether a CSMS sends action in one of the versions of
-// the contract.
-func isCSMSAction(action string) bool {
-	return isCentralSystemAction(action) || isCSMSAction201(action) ||
-		isCSMSAction21(action)
+// isCSMSAction reports whether a CSMS sends action in version, one of the
+// versions of the contract. OCPP 2.1 has every action of OCPP 2.0.1.
+func isCSMSAction(version, action string) bool {
+	switch version {
+	case Version16:
+		return isCentralSystemAction(action)
+	case Version201:
+		return isCSMSAction201(action)
+	default:
+		return isCSMSAction201(action) || isCSMSAction21(action)
+	}
 }
 
 // isCSMSAction201 reports whether action is an OCPP 2.0.1 action that the

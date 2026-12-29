@@ -36,7 +36,7 @@ func Example() {
 
 	for _, req := range []*http.Request{
 		httptest.NewRequestWithContext(ctx, http.MethodPost,
-			"/v1/stations/CP01/commands/Reset",
+			"/v1/stations/CP01/commands/Reset?ocppVersion=1.6",
 			strings.NewReader(`{"type":"Soft"}`)),
 		httptest.NewRequestWithContext(ctx, http.MethodPut,
 			"/v1/id-tokens/AABBCC",

@@ -228,6 +228,7 @@ func idToken(t *testing.T, status, expiry string) control.IDToken {
 		ExpiryDate:  nil,
 		Type:        "",
 		GroupID:     "",
+		GroupType:   "",
 		Account:     nil,
 	}
 
@@ -419,6 +420,9 @@ func TestTarget_ProvisionIDToken_NotSupported(t *testing.T) {
 	typed.OCPPVersion = control.Version201
 	typed.Type = "MacAddress"
 	grouped.GroupID = "a group"
+	typedGroup := idToken(t, accepted, "")
+	typedGroup.OCPPVersion, typedGroup.Type = control.Version201, "ISO14443"
+	typedGroup.GroupID, typedGroup.GroupType = group, "Local"
 	newer := idToken(t, accepted, "")
 	newer.OCPPVersion, newer.Type = control.Version21, "ISO14443"
 
@@ -430,6 +434,7 @@ func TestTarget_ProvisionIDToken_NotSupported(t *testing.T) {
 		"type":          {oneTag, typed},
 		"version":       {oneTag, newer},
 		"group":         {oneTag, grouped},
+		"group type":    {oneTag, typedGroup},
 		"past Accepted": {oneTag, idToken(t, accepted, longAgo)},
 		"valid Expired": {oneTag, idToken(t, expired, future)},
 		"other status":  {oneTag, idToken(t, "NoCredit", "")},

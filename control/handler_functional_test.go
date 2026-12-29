@@ -45,7 +45,8 @@ const (
 	methodBoot         = "SetBootNotification"
 	actionResetTo      = "Reset"
 	want204            = "status = %d, want 204"
-	password           = "0123456789abcdef"
+	password           = "30313233343536373839616263646566"
+	query16            = "?ocppVersion=1.6"
 	jsonEnd            = `"}`
 )
 
@@ -261,7 +262,8 @@ func checkVersion(t *testing.T, version, action string) {
 			got.code, target.calls, version)
 	}
 
-	got = serve(t, handler, http.MethodPost, pathCommands+action, bodyEmpty)
+	got = serve(t, handler, http.MethodPost,
+		pathCommands+action+"?ocppVersion="+version, bodyEmpty)
 	if got.code != http.StatusAccepted ||
 		target.calls[secondCall].action != action {
 		t.Errorf("status = %d, calls = %+v; want 202 and %s",
@@ -415,7 +417,8 @@ func TestSendCommand(t *testing.T) {
 	handler := control.NewHandler(target, "")
 
 	got := serve(t, handler, http.MethodPost,
-		pathCommands+"RemoteStartTransaction", ` {"idTag":"`+idTag+jsonEnd)
+		pathCommands+"RemoteStartTransaction"+query16,
+		` {"idTag":"`+idTag+jsonEnd)
 	if got.code != http.StatusAccepted {
 		t.Fatalf("status = %d, want 202", got.code)
 	}
@@ -521,25 +524,29 @@ func invalidCommandCases() []invalidCase {
 
 	return []invalidCase{
 		{
-			"unknown action", http.MethodPost, pathCommands + "Authorize",
+			"unknown action", http.MethodPost,
+			pathCommands + "Authorize" + query16,
 			bodyEmpty, http.StatusBadRequest, codeInvalid,
 		},
 		{
 			// The station sends it (OCPP 2.1 Part 2, use case M07).
 			"action of the station", http.MethodPost,
-			pathCommands + "GetCertificateChainStatus",
+			pathCommands + "GetCertificateChainStatus?ocppVersion=2.1",
 			bodyEmpty, http.StatusBadRequest, codeInvalid,
 		},
 		{
-			"payload array", http.MethodPost, pathCommands + actionResetTo,
+			"payload array", http.MethodPost,
+			pathCommands + actionResetTo + query16,
 			`["Hard"]`, http.StatusBadRequest, codeInvalid,
 		},
 		{
-			"payload broken", http.MethodPost, pathCommands + actionResetTo,
+			"payload broken", http.MethodPost,
+			pathCommands + actionResetTo + query16,
 			`{"type":`, http.StatusBadRequest, codeInvalid,
 		},
 		{
-			"payload too big", http.MethodPost, pathCommands + actionResetTo,
+			"payload too big", http.MethodPost,
+			pathCommands + actionResetTo + query16,
 			`{"x":"` + bigValue + jsonEnd, http.StatusBadRequest, codeInvalid,
 		},
 	}

@@ -36,9 +36,10 @@ const (
 	concurrentTx = "ConcurrentTx"
 
 	// central is the start of the members of an id token of OCPP 2.x.
-	central = `,"type":"Central"`
-	card    = "AABBCCDD"
-	dated   = `,"expiryDate":"2030-01-02T03:04:05`
+	typeCentral = "Central"
+	central     = `,"type":"Central"`
+	card        = "AABBCCDD"
+	dated       = `,"expiryDate":"2030-01-02T03:04:05`
 )
 
 // tokenCase is an id token, with the members after its version and its status.
@@ -66,7 +67,7 @@ func typeCases() map[string]tokenCase {
 func lengthCases() map[string]tokenCase {
 	text := func(length int) string { return strings.Repeat(letter, length) }
 	group := func(length int) string {
-		return central + `,"groupId":"` + text(length) + quote
+		return central + groupToken(text(length), typeCentral)
 	}
 
 	return map[string]tokenCase{
@@ -92,9 +93,27 @@ func memberCases() map[string]tokenCase {
 	)
 
 	return map[string]tokenCase{
-		"parent":               {card, parent, only16},
-		"type and parent":      {card, central + parent, noVersion},
-		"group without type":   {card, `,"groupId":"G"`, noVersion},
+		"parent":          {card, parent, only16},
+		"type and parent": {card, central + parent, noVersion},
+		"group without type": {
+			card, central + `,"groupIdToken":{"idToken":"G"}`, noVersion,
+		},
+		"group of a token without type": {
+			card, groupToken("G", typeCentral), noVersion,
+		},
+		"group with a type of 2.1": {
+			card, central + groupToken("G", "VIN"), only21,
+		},
+		"group without id": {
+			card,
+			central + groupToken("", typeCentral),
+			noVersion,
+		},
+		"group with another member": {
+			card, central + `,"groupIdToken":{"idToken":"G","type":"Central",` +
+				`"color":"red"}`, noVersion,
+		},
+		"group as a text":      {card, central + `,"groupId":"G"`, noVersion},
 		"account":              {card, central + account, only21},
 		"account without type": {card, account, noVersion},
 		"account that is text": {card, central + `,"account":"EUR"`, noVersion},
@@ -132,6 +151,11 @@ func tokenBody(version, status, members string) string {
 		members + `}`
 }
 
+// groupToken returns the member with the group of an id token of OCPP 2.x.
+func groupToken(idToken, kind string) string {
+	return `,"groupIdToken":{"idToken":"` + idToken + `","type":"` + kind + `"}`
+}
+
 // checkIDToken provisions an id token of version. The Target gets it only when
 // it is valid in that version.
 func checkIDToken(t *testing.T, version string, test tokenCase) {
@@ -163,14 +187,14 @@ func TestProvisionTypedIDToken(t *testing.T) {
 
 		got := serve(t, control.NewHandler(target, ""), http.MethodPut,
 			pathIDs+uuid, tokenBody(version, noCredit,
-				`,"type":"ISO14443","groupId":"`+uuid+quote))
+				`,"type":"ISO14443"`+groupToken(uuid, "Local")))
 		if got.code != http.StatusNoContent {
 			t.Fatalf(want204, got.code)
 		}
 
 		want := control.IDToken{
 			OCPPVersion: version, Status: noCredit, ExpiryDate: nil,
-			Type: "ISO14443", GroupID: uuid, Account: nil,
+			Type: "ISO14443", GroupID: uuid, GroupType: "Local", Account: nil,
 		}
 
 		sent := target.calls[firstCall]

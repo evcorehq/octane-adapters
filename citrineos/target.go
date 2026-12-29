@@ -473,7 +473,7 @@ func (t *Target) authorizationColumns(
 		return set, nil
 	}
 
-	groupID, err := t.groupRowID(ctx, token.GroupID)
+	groupID, err := t.groupRowID(ctx, token.GroupID, token.GroupType)
 	if err != nil {
 		return nil, err
 	}
@@ -511,19 +511,32 @@ func (t *Target) insertAuthorization(
 }
 
 // groupRowID returns the CitrineOS id of the authorization of a group, and adds
-// it when there is none.
+// it when there is none. CitrineOS sends the type of that authorization in the
+// groupIdToken of OCPP 2.x. A group of OCPP 1.6 has no type.
 func (t *Target) groupRowID(
 	ctx context.Context,
-	groupID string,
+	groupID, groupType string,
 ) (int, error) {
 	rowID, err := t.authorizationRowID(ctx, groupID)
-	if err != nil || rowID != noID {
-		return rowID, err
+	if err != nil {
+		return noID, err
+	}
+
+	if rowID != noID {
+		if groupType == "" {
+			return rowID, nil
+		}
+
+		return rowID, t.graphQL(ctx, updateAuthorization, map[string]any{
+			varID: rowID, varObject: map[string]any{
+				columnTokenType: groupType, fieldUpdatedAt: t.timestamp(),
+			},
+		}, nil)
 	}
 
 	err = t.insertAuthorization(ctx, groupID, map[string]any{
 		fieldStatus:     invalidStatus,
-		columnTokenType: idTokenType,
+		columnTokenType: cmp.Or(groupType, idTokenType),
 		fieldUpdatedAt:  t.timestamp(),
 	})
 	if err != nil {

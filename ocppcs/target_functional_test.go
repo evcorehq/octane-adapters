@@ -87,6 +87,7 @@ func idToken(status string) control.IDToken {
 		ExpiryDate:  nil,
 		Type:        "",
 		GroupID:     "",
+		GroupType:   "",
 		Account:     nil,
 	}
 }

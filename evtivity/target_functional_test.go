@@ -205,6 +205,7 @@ func token(status, kind string) control.IDToken {
 		ExpiryDate:  nil,
 		Type:        kind,
 		GroupID:     "",
+		GroupType:   "",
 		Account:     nil,
 	}
 }

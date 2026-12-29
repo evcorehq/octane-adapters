@@ -49,6 +49,8 @@ Codetics OCPP has no API for these steps, so they get
 
 - Whether an EV gets a charging profile for its needs.
 - An id token with another status than Accepted, Blocked, Expired or Invalid.
+- A group of OCPP 2.x with another type than Central. The CSMS sends each group
+  with the type Central.
 - A driver who may not use bidirectional charging. ALLOW_BIDIRECTIONAL of the
   CSMS allows it to each driver, and the adapter expects that.
 

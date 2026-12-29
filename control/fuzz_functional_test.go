@@ -15,10 +15,12 @@ func FuzzHandler(f *testing.F) {
 	for _, seed := range []string{
 		bodyStation, bodyAccepted, object, bodyScan, `{"provide":true}`,
 		`{"ocppVersion":"2.1","securityProfile":4}`,
+		`{"ocppVersion":"1.6","basicAuthPassword":"` + password + jsonEnd,
+		`{"ocppVersion":"2.1","basicAuthPassword":"0123456789abcde/"}`,
 		bodyIDTag,
 		`{"ocppVersion":"2.0.1","status":"Accepted","type":"VIN"}`,
 		`{"ocppVersion":"2.1","status":"Accepted","type":"Central",` +
-			`"groupId":"G","account":{}}`,
+			`"groupIdToken":{"idToken":"G","type":"Local"},"account":{}}`,
 		`{"ocppVersion":"1.6","status":"Accepted",` +
 			`"expiryDate":"2026-01-01T00:00:00Z"}`,
 		`{"ocppVersion":"2.0.1","status":"ConcurrentTx","type":"Central"}`,
@@ -31,7 +33,7 @@ func FuzzHandler(f *testing.F) {
 		{http.MethodPut, pathStation},
 		{http.MethodPut, pathBoot},
 		{http.MethodPut, pathToken},
-		{http.MethodPost, pathCommands + actionResetTo},
+		{http.MethodPost, pathCommands + actionResetTo + query16},
 		{http.MethodPut, pathLimit},
 		{http.MethodPut, pathProfiles},
 		{http.MethodPost, pathPayments},

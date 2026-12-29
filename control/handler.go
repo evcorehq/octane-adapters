@@ -35,6 +35,10 @@ const (
 	paramAction    = "action"
 )
 
+// queryVersion is the query parameter with the OCPP version of a command. The
+// body is the payload of the command, so it has no place for the version.
+const queryVersion = "ocppVersion"
+
 const (
 	// tokensEqual is what subtle.ConstantTimeCompare returns for equal
 	// tokens.
@@ -128,6 +132,23 @@ type registerStationBody struct {
 	SecurityProfile   int     `json:"securityProfile"`
 }
 
+var errSecurityProfile = errors.New("securityProfile")
+
+// checkSecurity checks the security profile and the password.
+func (b registerStationBody) checkSecurity() error {
+	if b.SecurityProfile < minSecurityProfile ||
+		b.SecurityProfile > maxSecurityProfile {
+		return fmt.Errorf("%w %d: want %d to %d", errSecurityProfile,
+			b.SecurityProfile, minSecurityProfile, maxSecurityProfile)
+	}
+
+	if b.BasicAuthPassword == nil {
+		return nil
+	}
+
+	return checkPassword(b.OCPPVersion, *b.BasicAuthPassword)
+}
+
 func (h *handler) registerStation(
 	writer http.ResponseWriter,
 	req *http.Request,
@@ -141,11 +162,10 @@ func (h *handler) registerStation(
 		return
 	}
 
-	if body.SecurityProfile < minSecurityProfile ||
-		body.SecurityProfile > maxSecurityProfile {
+	err := body.checkSecurity()
+	if err != nil {
 		writeError(writer, http.StatusBadRequest, codeInvalidRequest,
-			fmt.Sprintf("securityProfile %d: want %d to %d",
-				body.SecurityProfile, minSecurityProfile, maxSecurityProfile))
+			err.Error())
 
 		return
 	}
@@ -171,8 +191,8 @@ func (h *handler) registerStation(
 	writeBody(writer, http.StatusOK, answer)
 }
 
-// checkVersion checks the OCPP version of a station or of an id token. On
-// failure it writes the error answer and returns false.
+// checkVersion checks the OCPP version of a station, of an id token or of a
+// command. On failure it writes the error answer and returns false.
 func checkVersion(writer http.ResponseWriter, version string) bool {
 	versions := []string{Version16, Version201, Version21}
 
@@ -244,10 +264,16 @@ func (h *handler) setBootNotification(
 }
 
 func (h *handler) sendCommand(writer http.ResponseWriter, req *http.Request) {
+	version := req.URL.Query().Get(queryVersion)
+	if !checkVersion(writer, version) {
+		return
+	}
+
 	action := req.PathValue(paramAction)
-	if !isCSMSAction(action) {
+	if !isCSMSAction(version, action) {
 		writeError(writer, http.StatusBadRequest, codeInvalidRequest,
-			fmt.Sprintf("action %q: a CSMS sends no such action", action))
+			fmt.Sprintf("action %q: a CSMS sends no such action in OCPP %s",
+				action, version))
 
 		return
 	}

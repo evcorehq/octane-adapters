@@ -29,6 +29,7 @@ const (
 	oneCost   = `{"maxCost":10}`
 	noMembers = `{}`
 	localCost = `{"cost_mode":"Local"}`
+	central   = "Central"
 
 	noProfile      = 0
 	profile2       = 2
@@ -132,6 +133,7 @@ func token(status, account string) control.IDToken {
 		ExpiryDate:  nil,
 		Type:        "",
 		GroupID:     "",
+		GroupType:   "",
 		Account:     nil,
 	}
 	if account != "" {
@@ -320,7 +322,7 @@ func TestRegisterNewStation(t *testing.T) {
 	}
 	target := newTarget(t, csms, func(cfg *codetics.Config) {
 		cfg.APIToken = ""
-		cfg.CostMode = "Central"
+		cfg.CostMode = central
 	})
 
 	err := target.RegisterStation(t.Context(), stationID,
@@ -596,6 +598,27 @@ func TestRegisterStationWithoutTariff(t *testing.T) {
 			station(control.Version21, noProfile, nil))
 		if !errors.Is(err, control.ErrCSMSRefused) {
 			t.Errorf("%s: error = %v, want ErrCSMSRefused", route, err)
+		}
+	}
+}
+
+// Codetics OCPP sends each group with the type Central (src/ocpp/v201.rs and
+// src/ocpp/v21.rs of its release 1.0.0).
+func TestGroupType(t *testing.T) {
+	t.Parallel()
+
+	for groupType, want := range map[string]error{
+		central: nil, "Local": control.ErrNotSupported,
+	} {
+		grouped := token(accepted, "")
+		grouped.GroupID, grouped.GroupType = "FAMILY", groupType
+
+		csms := &fakeCSMS{} //nolint:exhaustruct_v5 // no request yet
+
+		err := newTarget(t, csms, nil).ProvisionIDToken(
+			t.Context(), idToken, grouped)
+		if !errors.Is(err, want) {
+			t.Errorf("%s: error = %v, want %v", groupType, err, want)
 		}
 	}
 }
