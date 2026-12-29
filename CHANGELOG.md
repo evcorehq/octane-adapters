@@ -8,6 +8,12 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Features
+
+- An adapter for [OpenCPO Core](https://github.com/opencpo/opencpo-core), for
+  OCPP 1.6: the package `opencpo`, the program `cmd/opencpo-adapter` and
+  `rig/opencpo`. It sets up stations and id tokens, and sends each command.
+
 ### Documentation
 
 - The README and the guide link the OpenAPI file of the control contract at its
