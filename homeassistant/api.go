@@ -72,13 +72,17 @@ func (t *Target) post(ctx context.Context, wanted service) error {
 }
 
 // waitFor calls look until it returns another error than errNotYet, or until
-// the time is over.
-func (t *Target) waitFor(ctx context.Context, look func() error) error {
-	last := time.Now().Add(t.cfg.StateWait)
+// the time is over. The time also ends a request of look.
+func (t *Target) waitFor(
+	ctx context.Context,
+	look func(ctx context.Context) error,
+) error {
+	ctx, cancel := context.WithTimeout(ctx, t.cfg.StateWait)
+	defer cancel()
 
 	for {
-		err := look()
-		if !errors.Is(err, errNotYet) || !time.Now().Before(last) {
+		err := look(ctx)
+		if !errors.Is(err, errNotYet) {
 			return err
 		}
 
@@ -106,7 +110,7 @@ func (t *Target) send(
 	req.Header.Set("Authorization", "Bearer "+t.cfg.Token)
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := t.cfg.HTTPClient.Do(req)
+	resp, err := t.client.Do(req)
 	if err != nil {
 		return fmt.Errorf("%w: %w", control.ErrCSMSUnavailable, err)
 	}

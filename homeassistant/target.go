@@ -24,6 +24,8 @@ const (
 	accepted = "Accepted"
 	// unavailable is the state of an entity of a station that is not connected.
 	unavailable = "unavailable"
+	// noWait is no time to wait.
+	noWait = 0
 	// notFound is the index of slices.IndexFunc without a result.
 	notFound = -1
 	// commandWait is how long SendCommand waits for an early refusal. The
@@ -52,7 +54,7 @@ type Config struct {
 	Token string
 	// StateWait is how long SendCommand waits until Home Assistant shows that
 	// the station is connected, or that a transaction runs. Octane gives a
-	// control call 10 seconds.
+	// control call 10 seconds. Required.
 	StateWait time.Duration
 }
 
@@ -62,7 +64,10 @@ type Target struct {
 	// Unsupported answers for each operation without a method below.
 	control.Unsupported
 
-	cfg Config
+	// client follows no redirect, which could take the access token to another
+	// address, or to one without TLS.
+	client *http.Client
+	cfg    Config
 }
 
 var _ control.Target = (*Target)(nil)
@@ -74,13 +79,21 @@ func New(cfg Config) (*Target, error) {
 		return nil, fmt.Errorf("%w: URL is not an absolute URL", ErrConfig)
 	}
 
-	if cfg.HTTPClient == nil || cfg.Logger == nil || cfg.Token == "" {
+	if cfg.HTTPClient == nil || cfg.Logger == nil || cfg.Token == "" ||
+		cfg.StateWait <= noWait {
 		return nil, fmt.Errorf("%w: a field has no value", ErrConfig)
 	}
 
 	cfg.URL = strings.TrimSuffix(cfg.URL, "/")
 
-	return &Target{Unsupported: control.Unsupported{}, cfg: cfg}, nil
+	client := *cfg.HTTPClient
+	client.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+
+	return &Target{
+		Unsupported: control.Unsupported{}, client: &client, cfg: cfg,
+	}, nil
 }
 
 // RegisterStation returns nil for a charger without security that Home
@@ -108,7 +121,8 @@ func (t *Target) RegisterStation(
 }
 
 // ProvisionIDToken returns nil for an Accepted id token, because the OCPP
-// integration accepts each one that its settings do not name.
+// integration accepts each one that its settings do not name. Home Assistant
+// has no API that tells which ones they name.
 func (*Target) ProvisionIDToken(
 	_ context.Context,
 	_ string,
@@ -199,7 +213,7 @@ func (t *Target) stationState(
 // waitForStation returns nil when Home Assistant shows that the station is
 // connected.
 func (t *Target) waitForStation(ctx context.Context, stationID string) error {
-	return t.waitFor(ctx, func() error {
+	return t.waitFor(ctx, func(ctx context.Context) error {
 		state, err := t.stationState(ctx, stationID)
 		if err != nil {
 			return err
@@ -248,7 +262,7 @@ func (t *Target) findTransaction(
 	stationID string,
 	wanted service,
 ) error {
-	err := t.waitFor(ctx, func() error {
+	err := t.waitFor(ctx, func(ctx context.Context) error {
 		states, err := t.states(ctx)
 		if err != nil {
 			return err
@@ -256,7 +270,7 @@ func (t *Target) findTransaction(
 
 		has := func(one entityState) bool {
 			return one.State == wanted.transaction &&
-				isTransaction(stationID, one.ID)
+				isTransaction(stationID, one.ID, states)
 		}
 
 		index := slices.IndexFunc(states, has)

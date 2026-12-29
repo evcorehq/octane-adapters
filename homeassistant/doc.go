@@ -12,7 +12,8 @@
 //
 //   - Register a station: a look if Home Assistant has it.
 //   - Provision an id token with the status Accepted: nothing to do, as long as
-//     default_authorization_status in configuration.yaml has its default value.
+//     default_authorization_status in configuration.yaml has its default value,
+//     and authorization_list there does not name the id token.
 //   - Ask the CSMS to send a command: one of the actions of Home Assistant.
 //
 // These commands have an action:

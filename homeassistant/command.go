@@ -35,13 +35,14 @@ const (
 	// firstConnector is the connector id of the first connector.
 	firstConnector = "1"
 	oneKey         = 1
-	firstKey       = 0
 
 	// connectorPart is before the connector id in the name of an entity.
 	connectorPart     = "_connector_"
 	transactionSuffix = "_transaction_id"
 	sensorPrefix      = "sensor."
 	switchPrefix      = "switch."
+	buttonPrefix      = "button."
+	resetSuffix       = "_reset"
 )
 
 // service is a service of Home Assistant, which its pages call an action.
@@ -142,11 +143,14 @@ func (c command) getConfiguration(stationID string) (service, bool) {
 	var keys []string
 
 	err := json.Unmarshal(c[keyField], &keys)
-	if err != nil || len(keys) != oneKey || !c.has(keyField) {
+	if err != nil || len(keys) > oneKey || !c.has(keyField) {
 		return noService(), false
 	}
 
-	data[keyData] = keys[firstKey]
+	// An empty list asks for all keys too (OCPP 1.6 section 5.8).
+	for _, key := range keys {
+		data[keyData] = key
+	}
 
 	return all, true
 }
@@ -173,7 +177,7 @@ func (c command) availability(stationID string) (service, bool) {
 func (c command) unlock(stationID string) (service, bool) {
 	const unlockButton = "_unlock"
 
-	start := "button." + slug(stationID)
+	start := buttonPrefix + slug(stationID)
 	connector := c.text(connectorField)
 	names := []string{start + connectorPart + connector + unlockButton}
 
@@ -193,9 +197,16 @@ func (c command) stop() (service, bool) {
 	return found, c.has(transactionField)
 }
 
-// text returns the value of a field without quotes.
+// text returns the text of a field, or the digits of a number.
 func (c command) text(name string) string {
-	return strings.Trim(string(c[name]), `"`)
+	var text string
+
+	err := json.Unmarshal(c[name], &text)
+	if err != nil {
+		return string(c[name])
+	}
+
+	return text
 }
 
 // has is true when the command has these fields and no other.
@@ -283,17 +294,26 @@ func slug(stationID string) string {
 
 // resetButton returns the entity of the reset button of a station.
 func resetButton(stationID string) string {
-	return "button." + slug(stationID) + "_reset"
+	return buttonPrefix + slug(stationID) + resetSuffix
 }
 
 // isTransaction is true for the entity that has the transaction id of a
-// connector of the station.
-func isTransaction(stationID, entity string) bool {
+// connector of the station. The name of a connector can also be the name of
+// another station, such as "CP1-connector-2", and only a station has a reset
+// button.
+func isTransaction(stationID, entity string, states []entityState) bool {
 	name, isID := strings.CutSuffix(entity, transactionSuffix)
-	rest, isStation := strings.CutPrefix(name, sensorPrefix+slug(stationID))
+	name, isSensor := strings.CutPrefix(name, sensorPrefix)
+	rest, isStation := strings.CutPrefix(name, slug(stationID))
 
-	return isID && isStation &&
-		(rest == "" || strings.HasPrefix(rest, connectorPart))
+	if !isID || !isSensor || !isStation || rest == "" {
+		return isID && isSensor && isStation
+	}
+
+	return strings.HasPrefix(rest, connectorPart) &&
+		!slices.ContainsFunc(states, func(one entityState) bool {
+			return one.ID == buttonPrefix+name+resetSuffix
+		})
 }
 
 // chargeSwitch returns the switch that stops the transaction of the entity.

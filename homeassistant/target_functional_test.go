@@ -58,6 +58,7 @@ const (
 	// slowAnswer is longer than SendCommand waits.
 	slowAnswer = 700 * time.Millisecond
 	pollLog    = 20 * time.Millisecond
+	tooLate    = 5 * time.Second
 
 	wrongError = "%s: %v, want %v"
 	wrongCall  = "%s:\n got %s\nwant %s"
@@ -207,10 +208,13 @@ func TestNew_Config(t *testing.T) {
 
 	noToken := config(http.DefaultClient, "http://homeassistant:8123")
 	noToken.Token = ""
+	noWait := config(http.DefaultClient, "http://homeassistant:8123")
+	noWait.StateWait = none
 
 	for name, cfg := range map[string]homeassistant.Config{
 		"no scheme": config(http.DefaultClient, "homeassistant:8123"),
 		"no token":  noToken,
+		"no wait":   noWait,
 	} {
 		_, err := homeassistant.New(cfg)
 		if !errors.Is(err, homeassistant.ErrConfig) {
@@ -274,6 +278,7 @@ func TestTarget_SendCommand_Entity(t *testing.T) {
 
 	for _, test := range []struct{ action, payload, entity, service string }{
 		{resetAction, hardReset, button, press},
+		{resetAction, `{"type":"\u0048ard"}`, button, press},
 		{unlock, unlockOne, unlockFirst, press},
 		{unlock, unlockOne, unlockFlat, press},
 		{
@@ -306,6 +311,10 @@ func TestTarget_SendCommand_Action(t *testing.T) {
 	for _, test := range []struct{ action, payload, call string }{
 		{
 			getKeys, noFields,
+			`get_configuration?return_response {"devid":"CP-1"}`,
+		},
+		{
+			getKeys, `{"key":[]}`,
 			`get_configuration?return_response {"devid":"CP-1"}`,
 		},
 		{
@@ -419,11 +428,55 @@ func TestTarget_SendCommand_WaitsForStation(t *testing.T) {
 	}
 }
 
+// A slow answer about the station must not take longer than StateWait.
+func TestTarget_SendCommand_SlowState(t *testing.T) {
+	t.Parallel()
+
+	stop := make(chan struct{})
+	target := start(t, http.HandlerFunc(
+		func(_ http.ResponseWriter, _ *http.Request) { <-stop }))
+
+	t.Cleanup(func() { close(stop) })
+
+	begin := time.Now()
+
+	err := target.SendCommand(t.Context(), stationID, resetAction,
+		json.RawMessage(hardReset))
+	if !errors.Is(err, control.ErrCSMSUnavailable) ||
+		time.Since(begin) > tooLate {
+		t.Errorf("after %v: %v, want %v",
+			time.Since(begin), err, control.ErrCSMSUnavailable)
+	}
+}
+
+// A redirect must not take the access token to another address.
+func TestTarget_Redirect(t *testing.T) {
+	t.Parallel()
+
+	other := httptest.NewServer(http.HandlerFunc(
+		func(_ http.ResponseWriter, _ *http.Request) {
+			t.Error("the adapter followed the redirect")
+		}))
+	t.Cleanup(other.Close)
+
+	target := start(t, http.RedirectHandler(other.URL, http.StatusFound))
+
+	err := target.RegisterStation(
+		t.Context(), stationID, station(control.Version16))
+	if !errors.Is(err, control.ErrCSMSRefused) {
+		t.Errorf(wrongError, "redirect", err, control.ErrCSMSRefused)
+	}
+}
+
 func TestTarget_SendCommand_Errors(t *testing.T) {
 	t.Parallel()
 
 	offline, refusing, nobody := home(), home(), home()
 	offline.states[button] = unavailable
+
+	// The connector 2 is another station here, "CP-1-connector-2".
+	other := home("button.cp_1_connector_2_reset")
+	other.states[transaction] = seven
 	refusing.status = http.StatusInternalServerError
 
 	delete(nobody.states, button)
@@ -444,6 +497,9 @@ func TestTarget_SendCommand_Errors(t *testing.T) {
 		},
 		"no such transaction": {
 			control.ErrNotSupported, home(transaction), stopAction, stopOne,
+		},
+		"transaction of another station": {
+			control.ErrNotSupported, other, stopAction, stopOne,
 		},
 	} {
 		err := start(t, test.fake).SendCommand(t.Context(), stationID,

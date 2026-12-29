@@ -19,7 +19,8 @@ them into the settings of Home Assistant before it starts.
 
 - Register a station: a look if Home Assistant has it.
 - Provision an id token with the status Accepted: nothing to do, as long as
-  default_authorization_status in configuration.yaml has its default value.
+  default_authorization_status in configuration.yaml has its default value, and
+  authorization_list there does not name the id token.
 - Ask the CSMS to send a command: one of the actions of Home Assistant.
 
 These commands have an action:
@@ -143,7 +144,7 @@ Output:
 | `Logger` | `*slog.Logger` | Logger gets the errors of commands that come after the control call has ended. Required. |
 | `URL` | `string` | URL is the address of Home Assistant. Required. |
 | `Token` | `string` | Token is a long-lived access token of an administrator. Required. |
-| `StateWait` | `time.Duration` | StateWait is how long SendCommand waits until Home Assistant shows that the station is connected, or that a transaction runs. Octane gives a control call 10 seconds. |
+| `StateWait` | `time.Duration` | StateWait is how long SendCommand waits until Home Assistant shows that the station is connected, or that a transaction runs. Octane gives a control call 10 seconds. Required. |
 
 ## Reference
 
