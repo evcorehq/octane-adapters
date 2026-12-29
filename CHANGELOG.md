@@ -20,6 +20,13 @@ with the section names of Conventional Changelog. The project follows
 
 ### Bug Fixes
 
+- The ev-server-lite adapter returns the password of a station of OCPP 1.6 as
+  the server makes it: 20 bytes in hexadecimal digits, the value of
+  AuthorizationKey. Before, it converted these digits once more. The station
+  then sent 40 bytes, and OCPP 1.6 allows at most 20 (Security Whitepaper,
+  A00.FR.205). That hid a fault of the server, which compares the digits and not
+  the bytes. Two more stories now fail: `station_basicauth_accepted` and
+  `station_tls_accepted`.
 - The control contract refuses more requests that are not valid, with HTTP 400: a
   body with text after its JSON value, an id token with an empty `type`, and a
   payment without an `evseId`. It also refuses `GetCertificateChainStatus` as a
