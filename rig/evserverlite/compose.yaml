@@ -1,0 +1,83 @@
+# EV Supervision Lite with its database and its control adapter, for Octane.
+#
+# EV Supervision Lite has no releases, so Docker builds it here from a pinned
+# commit. Nothing of it is copied into this repository or changed. It is under a
+# licence of its own, the Codetics Attribution License 1.0.
+#
+# Test credentials only. Never put real credentials in this file.
+#
+# Ports on the host:
+#   8080  REST API (the control adapter calls it) and OCPP-J WebSocket for OCPP
+#         1.6 and 2.0.1, security profile 0
+#   8100  control adapter (Octane control contract, version 1)
+#
+# The server makes the password of a station itself, so Octane skips the stories
+# with a security profile.
+#
+# `rig/run.sh evserverlite` starts it and runs stories. The first build compiles
+# the server, which takes some minutes.
+
+name: rig-evserverlite
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: evserver
+      POSTGRES_PASSWORD: evserver
+      POSTGRES_DB: evserver
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "evserver"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  ev-server:
+    build:
+      context: https://github.com/codetics-software/ev-server-lite.git#5f34f4c3a6ee435379f509ab95754cd971bb986d:ev-server
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/evserver
+      DATABASE_USER: evserver
+      DATABASE_PASSWORD: evserver
+      # 32 bytes in Base64.
+      APP_ENCRYPTION_KEY: cmlnLW9ubHkta2V5LXJpZy1vbmx5LWtleS0xMjM0NTY=
+      BOOTSTRAP_EMAIL: rig@example.com
+      BOOTSTRAP_PASSWORD: rig-only-password
+      BOOTSTRAP_TENANT: octane
+      # Take stations without a password (security profile 0).
+      OCPP_ALLOW_UNAUTHENTICATED: "true"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # Without /readiness the answer is also about the mail server, which is
+      # not here. The image has bash, but no curl.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /actuator/health/readiness HTTP/1.0\r\n\r\n' >&3 &&
+          head -n 1 <&3 | grep 200
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+  control-adapter:
+    build:
+      context: ../..
+      args:
+        ADAPTER: evserverlite-adapter
+    environment:
+      EVSERVERLITE_URL: http://ev-server:8080
+      EVSERVERLITE_TENANT: octane
+      EVSERVERLITE_EMAIL: rig@example.com
+      EVSERVERLITE_PASSWORD: rig-only-password
+    ports:
+      - "8100:8100"
+    depends_on:
+      ev-server:
+        condition: service_healthy

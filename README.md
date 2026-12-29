@@ -50,6 +50,8 @@ every piece can be used alone, by any project.
 | [cmd/codetics-adapter/](cmd/codetics-adapter/main.go) | The control adapter program for Codetics OCPP |
 | [dallmann/](dallmann/doc.go) | The OCPP.Core 1.10.0 target, through its server API and its management pages |
 | [cmd/dallmann-adapter/](cmd/dallmann-adapter/main.go) | The control adapter program for OCPP.Core |
+| [evserverlite/](evserverlite/doc.go) | The EV Supervision Lite target, through its REST API |
+| [cmd/evserverlite-adapter/](cmd/evserverlite-adapter/main.go) | The control adapter program for EV Supervision Lite |
 | [evtivity/](evtivity/doc.go) | The EVtivity CSMS 0.1.56 target, through its public REST API |
 | [cmd/evtivity-adapter/](cmd/evtivity-adapter/main.go) | The control adapter program for EVtivity |
 | [homeassistant/](homeassistant/doc.go) | The Home Assistant target, for its OCPP integration, through its REST API |
@@ -107,9 +109,9 @@ docker run --publish 127.0.0.1:8100:8100 \
 
 The images are `citrineos-adapter`, `evtivity-adapter` and `steve-adapter`,
 `codetics-adapter` from v0.2.0 on, and `lab` from v0.3.0 on. The next release
-adds `dallmann-adapter`, `homeassistant-adapter`, `iobroker-adapter`,
-`ocppcs-adapter`, `ocppmanager-adapter`, `opencpo-adapter` and
-`savekar-adapter`.
+adds `dallmann-adapter`, `evserverlite-adapter`, `homeassistant-adapter`,
+`iobroker-adapter`, `ocppcs-adapter`, `ocppmanager-adapter`, `opencpo-adapter`
+and `savekar-adapter`.
 
 Each program lists its settings, such as
 [citrineos-adapter](cmd/citrineos-adapter/main.go). When you
@@ -148,6 +150,7 @@ your CSMS.
 | --- | --- | --- | --- | --- |
 | [CitrineOS](https://github.com/citrineos) | v2.1.0 | 1.6, 2.0.1, 2.1 | [citrineos/](citrineos/doc.go) | Alexis Sánchez |
 | [Codetics OCPP](https://github.com/codetics-software/codetics-ocpp-rust) | 1.0.0 | 1.6, 2.0.1, 2.1 | [codetics/](codetics/doc.go) | Alexis Sánchez |
+| [EV Supervision Lite](https://github.com/codetics-software/ev-server-lite) | commit 5f34f4c | 1.6, 2.0.1 | [evserverlite/](evserverlite/doc.go) | Alexis Sánchez |
 | [EVtivity](https://github.com/EVtivity/evtivity-csms) | 0.1.56 | 1.6, 2.0.1, 2.1 | [evtivity/](evtivity/doc.go) | Alexis Sánchez |
 | [Home Assistant OCPP](https://github.com/lbbrhzn/ocpp) | 0.15.1 | 1.6, 2.0.1, 2.1 | [homeassistant/](homeassistant/doc.go) | Alexis Sánchez |
 | [ioBroker.ocpp](https://github.com/iobroker-community-adapters/ioBroker.ocpp) | 1.1.0 | 1.6 | [iobroker/](iobroker/doc.go) | Alexis Sánchez |
