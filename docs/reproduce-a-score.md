@@ -116,4 +116,4 @@ ones that change a result:
 
 ## Results
 
-@@RESULTS@@
+The table of all scores comes with the last run.
