@@ -8,6 +8,13 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Features
+
+- An adapter for [OCPP.Core](https://github.com/dallmann-consulting/OCPP.Core)
+  1.10.0, for OCPP 1.6, 2.0.1 and 2.1: the package `dallmann`, the program
+  `cmd/dallmann-adapter` and `rig/dallmann`. It sets up stations and id tokens,
+  and sends the commands that OCPP.Core has an API for.
+
 ### Documentation
 
 - The README and the guide link the OpenAPI file of the control contract at its

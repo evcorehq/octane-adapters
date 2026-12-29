@@ -10,6 +10,7 @@ on:
       - "cmd/**"
       - "codetics/**"
       - "control/**"
+      - "dallmann/**"
       - "evtivity/**"
       - "steve/**"
       - "go.mod"
@@ -35,6 +36,7 @@ jobs:
       matrix:
         csms:
           - codetics
+          - dallmann
           - evtivity
           - steve
     steps:
