@@ -1,6 +1,7 @@
 package citrineos
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -93,8 +94,7 @@ func (t *Target) ScanQRCode(
 	}
 
 	// CitrineOS refused the code, so there is no page to pay on.
-	if code.Fault != "" && status >= http.StatusBadRequest &&
-		status < http.StatusInternalServerError {
+	if code.Fault != "" && refusedCode(status, answer) {
 		return nil
 	}
 
@@ -106,6 +106,21 @@ func (t *Target) ScanQRCode(
 	return t.startPaid(ctx, stationID, payment{
 		Limit: nil, CardLast4Digits: "", EVSEID: code.EVSEID,
 	})
+}
+
+// noStation is in the answer of CitrineOS to a code without a station. The
+// status is 503, which a server that is down sends too, so the status is not
+// enough.
+const noStation = "it must connect before this operation"
+
+// refusedCode reports whether the answer says that the code is not valid.
+func refusedCode(status int, answer []byte) bool {
+	if status == http.StatusServiceUnavailable {
+		return bytes.Contains(answer, []byte(noStation))
+	}
+
+	return status >= http.StatusBadRequest &&
+		status < http.StatusInternalServerError
 }
 
 // openedCode is what the address in the QR code tells CitrineOS.

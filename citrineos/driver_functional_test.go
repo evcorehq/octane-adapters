@@ -5,6 +5,7 @@ package citrineos_test
 import (
 	"encoding/json"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -150,7 +151,9 @@ func TestScanFaultyQRCode(t *testing.T) {
 		control.QRCodeFaultNoStation: `"identifier":""`,
 	} {
 		target, fake := paidTarget(t)
-		fake.refused = openCode
+		fake.refused = refusal{
+			path: openCode, status: http.StatusBadRequest, body: "",
+		}
 
 		err := target.ScanQRCode(t.Context(), stationID,
 			control.QRCode{
@@ -165,6 +168,46 @@ func TestScanFaultyQRCode(t *testing.T) {
 		if !strings.Contains(last.line, openCode) ||
 			!strings.Contains(string(last.raw), want) {
 			t.Errorf("%s: %s %s, want %s", fault, last.line, last.raw, want)
+		}
+	}
+}
+
+// CitrineOS answers a code without a station with the status 503, which stands
+// for a server that is down too. Only the answer of CitrineOS is a refusal.
+func TestScanQRCodeUnavailable(t *testing.T) {
+	t.Parallel()
+
+	const body = `{"error":"Protocol of  station is unknown; ` +
+		`it must connect before this operation"}`
+
+	for _, test := range []struct {
+		body   string
+		status int
+		want   error
+	}{
+		{body: body, status: http.StatusServiceUnavailable, want: nil},
+		{
+			body: "no server", status: http.StatusServiceUnavailable,
+			want: control.ErrCSMSRefused,
+		},
+		{
+			body: body, status: http.StatusBadGateway,
+			want: control.ErrCSMSRefused,
+		},
+	} {
+		target, fake := paidTarget(t)
+		fake.refused = refusal{
+			path: openCode, status: test.status, body: test.body,
+		}
+
+		err := target.ScanQRCode(t.Context(), stationID,
+			control.QRCode{
+				EVSEID: oneRequest, Fault: control.QRCodeFaultNoStation,
+				MaxEnergy: "", MaxCost: "", MaxTime: notSet,
+			})
+		if !errors.Is(err, test.want) {
+			t.Errorf("%d %s: error = %v, want %v",
+				test.status, test.body, err, test.want)
 		}
 	}
 }
