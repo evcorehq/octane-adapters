@@ -3,14 +3,15 @@
 package citrineos_test
 
 import (
+	"context"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/evcorehq/ocpp16types"
@@ -44,7 +45,6 @@ const (
 	fieldStatus        = "status"
 	exchangeBoot       = 1
 	oneRequest         = 1
-	holdUpdate         = 200 * time.Millisecond
 	protocol16         = "ocpp1.6"
 )
 
@@ -61,11 +61,21 @@ func newTarget(t *testing.T, fake *fakeCitrine) *citrineos.Target {
 	srv := httptest.NewServer(fake)
 	t.Cleanup(srv.Close)
 
+	return targetWith(t, srv.Client(), srv.URL)
+}
+
+func targetWith(
+	t *testing.T,
+	client *http.Client,
+	address string,
+) *citrineos.Target {
+	t.Helper()
+
 	target, err := citrineos.New(citrineos.Config{
-		HTTPClient:         srv.Client(),
+		HTTPClient:         client,
 		Now:                fixedNow,
-		APIURL:             srv.URL,
-		GraphQLURL:         srv.URL + pathGraphQL,
+		APIURL:             address,
+		GraphQLURL:         address + pathGraphQL,
 		GraphQLAdminSecret: adminSecret,
 		TenantID:           tenantID,
 	})
@@ -240,65 +250,32 @@ func TestStationVersionAfterRestart(t *testing.T) {
 	}
 }
 
-// holdFirstUpdate closes updating when the first update of a station arrives.
-// Its answer comes after second is closed, or after a moment when the one who
-// closes it waits for this update.
-func (f *fakeCitrine) holdFirstUpdate(updating, second chan struct{}) {
+// RoundTrip answers without a network, so that a test in a bubble of synctest
+// sees who waits.
+func (f *fakeCitrine) RoundTrip(req *http.Request) (*http.Response, error) {
+	recorder := httptest.NewRecorder()
+	f.ServeHTTP(recorder, req)
+
+	return recorder.Result(), nil
+}
+
+// holdFirstUpdate keeps the answer to the first update of a station until
+// release is closed.
+func (f *fakeCitrine) holdFirstUpdate(release chan struct{}) {
 	held := false
 
 	f.graphQL = func(req graphQLRequest) string {
-		if held ||
-			!strings.Contains(req.Query, "update_ChargingStations_by_pk") {
-			return f.defaultGraphQL(req)
+		if !held &&
+			strings.Contains(req.Query, "update_ChargingStations_by_pk") {
+			held = true
+
+			f.mu.Unlock()
+			<-release
+			f.mu.Lock()
 		}
-
-		held = true
-
-		close(updating)
-		f.mu.Unlock()
-
-		select {
-		case <-second:
-		case <-time.After(holdUpdate):
-		}
-
-		f.mu.Lock()
 
 		return f.defaultGraphQL(req)
 	}
-}
-
-// registerTwice registers the station with OCPP 2.0.1, and with OCPP 1.6 while
-// CitrineOS handles the first registration.
-func registerTwice(
-	t *testing.T,
-	fake *fakeCitrine,
-	target *citrineos.Target,
-) {
-	t.Helper()
-
-	updating, second := make(chan struct{}), make(chan struct{})
-	fake.holdFirstUpdate(updating, second)
-
-	var first sync.WaitGroup
-
-	first.Go(func() {
-		err := target.RegisterStation(
-			t.Context(), stationID, registration201(profileNone, nil))
-		if err != nil {
-			t.Error(err)
-		}
-	})
-
-	<-updating
-
-	err := target.RegisterStation(t.Context(), stationID, noPassword())
-	if err != nil {
-		t.Error(err)
-	}
-
-	close(second)
-	first.Wait()
 }
 
 // Two registrations of one station at the same time leave the version that
@@ -306,11 +283,53 @@ func registerTwice(
 func TestStationVersionConcurrent(t *testing.T) {
 	t.Parallel()
 
-	fake := newFake()
-	fake.restBody = successBody
-	fake.stations[stationID] = firstRowID
-	target := newTarget(t, fake)
-	registerTwice(t, fake, target)
+	synctest.Test(t, func(t *testing.T) {
+		fake := newFake()
+		fake.restBody = successBody
+		fake.stations[stationID] = firstRowID
+		release := make(chan struct{})
+		fake.holdFirstUpdate(release)
+
+		client := &http.Client{
+			Transport: fake, CheckRedirect: nil, Jar: nil, Timeout: notSet,
+		}
+		target := targetWith(t, client, "http://csms")
+		register := func(ctx context.Context, station control.Station) {
+			err := target.RegisterStation(ctx, stationID, station)
+			if !errors.Is(err, ctx.Err()) {
+				t.Errorf("error = %v, want %v", err, ctx.Err())
+			}
+		}
+
+		go register(t.Context(), registration201(profileNone, nil))
+
+		synctest.Wait()
+
+		go register(t.Context(), noPassword())
+
+		synctest.Wait()
+
+		// One that is cancelled does not wait for the others.
+		cancelled, cancel := context.WithCancel(t.Context())
+
+		cancel()
+		register(cancelled, noPassword())
+
+		close(release)
+		synctest.Wait()
+
+		checkVersion16(t, fake, target)
+	})
+}
+
+// checkVersion16 checks that CitrineOS has the station with OCPP 1.6, and that
+// a command goes to the endpoint of that version.
+func checkVersion16(
+	t *testing.T,
+	fake *fakeCitrine,
+	target *citrineos.Target,
+) {
+	t.Helper()
 
 	if got := fake.last().object()[protocolField]; got != protocol16 {
 		t.Errorf("protocol = %v, want ocpp1.6", got)

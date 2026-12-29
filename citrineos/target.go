@@ -33,6 +33,8 @@ const (
 	adminRole = "admin"
 	// minTenantID is the lowest CitrineOS tenant id.
 	minTenantID = 1
+	// oneRegistration of a station runs at a time.
+	oneRegistration = 1
 	// invalidStatus is the status of a group that no operator provisioned.
 	invalidStatus = "Invalid"
 	// noID is the id of a row that does not exist.
@@ -100,9 +102,9 @@ type Target struct {
 	token string
 	// versions holds the OCPP version of each registered station.
 	versions map[string]string
-	// registering holds a lock for each station, so that the version here is
-	// the one that CitrineOS stored last.
-	registering map[string]*sync.Mutex
+	// registering lets one registration of each station run at a time, so that
+	// the version here is the one that CitrineOS stored last.
+	registering map[string]chan struct{}
 	// last is the id token that was provisioned last.
 	last string
 }
@@ -143,7 +145,7 @@ func New(cfg Config) (*Target, error) {
 		mu:          sync.Mutex{},
 		token:       "",
 		versions:    map[string]string{},
-		registering: map[string]*sync.Mutex{},
+		registering: map[string]chan struct{}{},
 		last:        "",
 	}, nil
 }
@@ -371,10 +373,16 @@ func (t *Target) storeVersion(
 	ctx context.Context,
 	stationID, version string,
 ) error {
-	lock := t.registration(stationID)
+	turn := t.registration(stationID)
 
-	lock.Lock()
-	defer lock.Unlock()
+	select {
+	case turn <- struct{}{}:
+	case <-ctx.Done():
+		return fmt.Errorf("wait for another registration of the station: %w",
+			ctx.Err())
+	}
+
+	defer func() { <-turn }()
 
 	err := t.ensureStation(ctx, stationID, version)
 	if err != nil {
@@ -386,18 +394,19 @@ func (t *Target) storeVersion(
 	return nil
 }
 
-// registration returns the lock for the registrations of the station.
-func (t *Target) registration(stationID string) *sync.Mutex {
+// registration returns the channel that a registration of the station fills
+// while it runs.
+func (t *Target) registration(stationID string) chan struct{} {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	lock, known := t.registering[stationID]
+	turn, known := t.registering[stationID]
 	if !known {
-		lock = new(sync.Mutex)
-		t.registering[stationID] = lock
+		turn = make(chan struct{}, oneRegistration)
+		t.registering[stationID] = turn
 	}
 
-	return lock
+	return turn
 }
 
 // setVersion remembers the OCPP version of the station.
