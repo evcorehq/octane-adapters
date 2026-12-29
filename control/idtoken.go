@@ -20,6 +20,8 @@ var (
 	errOtherVersion = errors.New(
 		"parentIdTag is a field of OCPP 1.6; type, groupId and account " +
 			"of OCPP 2.x")
+	// errEmptyType is the answer to a token whose type has no text.
+	errEmptyType = errors.New("type: must not be empty")
 )
 
 type idTokenBody struct {
@@ -165,6 +167,10 @@ func checkIdentifier(idToken, kind string) error {
 	_, err := ocpp21types.NewIdentifierString255(idToken)
 	if err != nil {
 		return fmt.Errorf("idTag: %w", err)
+	}
+
+	if kind == "" {
+		return errEmptyType
 	}
 
 	_, err = ocpp21types.NewString20(kind)

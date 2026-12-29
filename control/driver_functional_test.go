@@ -75,8 +75,8 @@ func driverRequests() []driverRequest {
 			"ProvideChargingProfiles", "false", http.StatusNoContent,
 		},
 		{
-			http.MethodPost, pathPayments, object,
-			"Pay", object, http.StatusAccepted,
+			http.MethodPost, pathPayments, bodyScan,
+			"Pay", bodyScan, http.StatusAccepted,
 		},
 		{
 			http.MethodPost, pathScans,
@@ -132,6 +132,9 @@ func TestDriverRequestsInvalid(t *testing.T) {
 		{http.MethodPut, pathProfiles, `{}`},
 		{http.MethodPut, pathProfiles, `{"provide":"yes"}`},
 		{http.MethodPost, pathPayments, `1`},
+		{http.MethodPost, pathPayments, object},
+		{http.MethodPost, pathPayments, `{"evseId":0}`},
+		{http.MethodPost, pathPayments, `{"evseId":"1"}`},
 		{http.MethodPost, pathScans, `{}`},
 		{http.MethodPost, pathScans, `{"evseId":1,"fault":"other"}`},
 		{http.MethodPost, pathScans, `{"evseId":1,"unknown":true}`},

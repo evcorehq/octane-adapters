@@ -296,8 +296,11 @@ func readJSON(writer http.ResponseWriter, req *http.Request, dst any) bool {
 	decoder.DisallowUnknownFields()
 
 	err := decoder.Decode(dst)
-	if err == nil && decoder.More() {
-		err = errTrailingData
+	if err == nil {
+		_, end := decoder.Token()
+		if !errors.Is(end, io.EOF) {
+			err = errTrailingData
+		}
 	}
 
 	if err != nil {

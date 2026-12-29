@@ -215,8 +215,7 @@ func isCSMSAction21(action string) bool {
 	switch action {
 	case "AFRRSignal", "AdjustPeriodicEventStream",
 		"ChangeTransactionTariff", "ClearDERControl", "ClearTariffs",
-		"GetCertificateChainStatus", "GetDERControl",
-		"GetPeriodicEventStream", "GetTariffs",
+		"GetDERControl", "GetPeriodicEventStream", "GetTariffs",
 		"NotifyAllowedEnergyTransfer", "NotifyWebPaymentStarted",
 		"RequestBatterySwap", "SetDERControl", "SetDefaultTariff",
 		"UpdateDynamicSchedule", "UsePriorityCharging":
