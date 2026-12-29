@@ -46,6 +46,8 @@ every piece can be used alone, by any project.
 | [control/](control/doc.go) | The SDK: a Go package that serves the control contract for any CSMS, given a CSMS-specific target |
 | [citrineos/](citrineos/doc.go) | The CitrineOS v2.1.0 target, through the public REST and GraphQL APIs of CitrineOS |
 | [cmd/citrineos-adapter/](cmd/citrineos-adapter/main.go) | The control adapter program for CitrineOS |
+| [chargerocpp/](chargerocpp/doc.go) | The Charger-OCPP target, through the API of its web pages |
+| [cmd/chargerocpp-adapter/](cmd/chargerocpp-adapter/main.go) | The control adapter program for Charger-OCPP |
 | [codetics/](codetics/doc.go) | The Codetics OCPP 1.0.0 target, through its public HTTP API |
 | [cmd/codetics-adapter/](cmd/codetics-adapter/main.go) | The control adapter program for Codetics OCPP |
 | [dallmann/](dallmann/doc.go) | The OCPP.Core 1.10.0 target, through its server API and its management pages |
@@ -58,6 +60,8 @@ every piece can be used alone, by any project.
 | [cmd/homeassistant-adapter/](cmd/homeassistant-adapter/main.go) | The control adapter program for Home Assistant |
 | [iobroker/](iobroker/doc.go) | The ioBroker.ocpp target, through the states of ioBroker |
 | [cmd/iobroker-adapter/](cmd/iobroker-adapter/main.go) | The control adapter program for ioBroker.ocpp |
+| [nanocsms/](nanocsms/doc.go) | The nano-csms target, through the API of its web page |
+| [cmd/nanocsms-adapter/](cmd/nanocsms-adapter/main.go) | The control adapter program for nano-csms |
 | [ocppcs/](ocppcs/doc.go) | The OCPP CS target, through its REST API |
 | [cmd/ocppcs-adapter/](cmd/ocppcs-adapter/main.go) | The control adapter program for OCPP CS |
 | [ocppmanager/](ocppmanager/doc.go) | The OCPP Manager target, through its REST API |
@@ -109,9 +113,10 @@ docker run --publish 127.0.0.1:8100:8100 \
 
 The images are `citrineos-adapter`, `evtivity-adapter` and `steve-adapter`,
 `codetics-adapter` from v0.2.0 on, and `lab` from v0.3.0 on. The next release
-adds `dallmann-adapter`, `evserverlite-adapter`, `homeassistant-adapter`,
-`iobroker-adapter`, `ocppcs-adapter`, `ocppmanager-adapter`, `opencpo-adapter`
-and `savekar-adapter`.
+adds `chargerocpp-adapter`, `dallmann-adapter`, `evserverlite-adapter`,
+`homeassistant-adapter`, `iobroker-adapter`, `nanocsms-adapter`,
+`ocppcs-adapter`, `ocppmanager-adapter`, `opencpo-adapter` and
+`savekar-adapter`.
 
 Each program lists its settings, such as
 [citrineos-adapter](cmd/citrineos-adapter/main.go). When you
@@ -148,12 +153,14 @@ your CSMS.
 
 | CSMS | Version | OCPP | Where | Maintainer |
 | --- | --- | --- | --- | --- |
+| [Charger-OCPP](https://github.com/Cyb0rg42/Charger-OCPP) | commit 97049cf | 1.6 | [chargerocpp/](chargerocpp/doc.go) | Alexis Sánchez |
 | [CitrineOS](https://github.com/citrineos) | v2.1.0 | 1.6, 2.0.1, 2.1 | [citrineos/](citrineos/doc.go) | Alexis Sánchez |
 | [Codetics OCPP](https://github.com/codetics-software/codetics-ocpp-rust) | 1.0.0 | 1.6, 2.0.1, 2.1 | [codetics/](codetics/doc.go) | Alexis Sánchez |
 | [EV Supervision Lite](https://github.com/codetics-software/ev-server-lite) | commit 5f34f4c | 1.6, 2.0.1 | [evserverlite/](evserverlite/doc.go) | Alexis Sánchez |
 | [EVtivity](https://github.com/EVtivity/evtivity-csms) | 0.1.56 | 1.6, 2.0.1, 2.1 | [evtivity/](evtivity/doc.go) | Alexis Sánchez |
 | [Home Assistant OCPP](https://github.com/lbbrhzn/ocpp) | 0.15.1 | 1.6, 2.0.1, 2.1 | [homeassistant/](homeassistant/doc.go) | Alexis Sánchez |
 | [ioBroker.ocpp](https://github.com/iobroker-community-adapters/ioBroker.ocpp) | 1.1.0 | 1.6 | [iobroker/](iobroker/doc.go) | Alexis Sánchez |
+| [nano-csms](https://github.com/starepravo/nano-csms) | 0.3.1, commit cc53023 | 1.6 | [nanocsms/](nanocsms/doc.go) | Alexis Sánchez |
 | [OCPP CS](https://github.com/apostoldevel/ocpp-cs) | image of 2026-03-15 | 1.6, 2.0.1 | [ocppcs/](ocppcs/doc.go) | Alexis Sánchez |
 | [OCPP Manager](https://github.com/davbauer/ocpp-manager) | 8a9023e | 1.6 | [ocppmanager/](ocppmanager/doc.go) | Alexis Sánchez |
 | [OCPP.Core](https://github.com/dallmann-consulting/OCPP.Core) | 1.10.0 | 1.6, 2.0.1, 2.1 | [dallmann/](dallmann/doc.go) | Alexis Sánchez |
