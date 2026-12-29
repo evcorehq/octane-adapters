@@ -1,0 +1,5 @@
+# The settings of Home Assistant for the rig: the REST API and the OCPP
+# integration, and nothing else. default_authorization_status keeps its default
+# value, Accepted.
+api:
+ocpp:

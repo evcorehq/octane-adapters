@@ -85,6 +85,7 @@ jobs:
           - citrineos-adapter
           - codetics-adapter
           - evtivity-adapter
+          - homeassistant-adapter
           - lab
           - steve-adapter
     env:
