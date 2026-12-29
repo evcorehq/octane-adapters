@@ -8,6 +8,13 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Features
+
+- An adapter for [OCPP CS](https://github.com/apostoldevel/ocpp-cs), for OCPP 1.6
+  and 2.0.1: the package `ocppcs`, the program `cmd/ocppcs-adapter` and
+  `rig/ocppcs`. It sends each command that OCPP CS knows. OCPP CS accepts every
+  station and every id token, so stories that need another answer are skipped.
+
 ### Documentation
 
 - The README and the guide link the OpenAPI file of the control contract at its
