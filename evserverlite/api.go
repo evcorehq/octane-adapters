@@ -6,17 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 const (
 	// apiPath is the part that all addresses of the API start with.
 	apiPath = "/api/v1"
-	// maxAnswerBytes bounds how much of an answer the adapter reads.
-	maxAnswerBytes = 1 << 20
 	// csrfValue is the value of the CSRF cookie and of its header. The server
 	// only checks that both are the same.
 	csrfValue = "octane"
@@ -112,19 +110,12 @@ func (t *Target) call(
 
 	setHeader(req.Header, token)
 
-	resp, err := t.cfg.HTTPClient.Do(req)
+	resp, err := csms.Exchange(t.cfg.HTTPClient, req)
 	if err != nil {
-		return fmt.Errorf("%w: %w", control.ErrCSMSUnavailable, err)
-	}
-	defer resp.Body.Close() //nolint:errcheck // the answer is read by then
-
-	text, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswerBytes))
-	if err != nil {
-		return fmt.Errorf("%w: read the answer: %w",
-			control.ErrCSMSUnavailable, err)
+		return err
 	}
 
-	err = statusError(resp.StatusCode, text)
+	err = statusError(resp.Status, resp.Body)
 	if err != nil {
 		return fmt.Errorf("%s %s: %w", method, path, err)
 	}
@@ -133,7 +124,7 @@ func (t *Target) call(
 		return nil
 	}
 
-	err = json.Unmarshal(text, answer)
+	err = json.Unmarshal(resp.Body, answer)
 	if err != nil {
 		return fmt.Errorf("%w: %s %s: read the answer: %w",
 			control.ErrCSMSRefused, method, path, err)

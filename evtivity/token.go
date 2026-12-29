@@ -1,7 +1,6 @@
 package evtivity
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -9,11 +8,11 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/evcorehq/ocpp16types"
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 // The statuses that EVtivity can answer for a token of its own.
@@ -88,46 +87,6 @@ func (t *Target) ProvisionIDToken(
 
 // lastToken is an id token with its type.
 type lastToken struct{ text, kind string }
-
-// account is what EVtivity can keep about the driver of a token.
-type account struct {
-	// Balance is the credit of a prepaid card, in the currency.
-	Balance json.Number `json:"balance"`
-	// EnergyTransfer are the energy transfer modes that the driver may use.
-	EnergyTransfer []string `json:"energyTransfer"`
-}
-
-// readAccount returns the account of a token. EVtivity gives a tariff an id of
-// its own, and has no list of allowed energy transfer modes: it allows each
-// one. So only a list that has a mode of bidirectional charging is true for it.
-func readAccount(data json.RawMessage) (account, error) {
-	var read account
-
-	if data == nil {
-		return read, nil
-	}
-
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-
-	err := decoder.Decode(&read)
-	if err != nil {
-		return account{}, fmt.Errorf("%w: EVtivity cannot store the account "+
-			"%s: %w", control.ErrNotSupported, data, err)
-	}
-
-	bidirectional := func(mode string) bool {
-		return strings.HasSuffix(mode, "_BPT")
-	}
-
-	if read.EnergyTransfer != nil &&
-		!slices.ContainsFunc(read.EnergyTransfer, bidirectional) {
-		return account{}, fmt.Errorf("%w: EVtivity allows a driver each "+
-			"energy transfer mode", control.ErrNotSupported)
-	}
-
-	return read, nil
-}
 
 // maxSessions is the highest number of transactions at the same time that
 // EVtivity takes for a token. A story can leave one open.
@@ -204,7 +163,7 @@ func tokenFields(token control.IDToken) (map[string]any, error) {
 			control.ErrNotSupported, token.Status)
 	}
 
-	account, err := readAccount(token.Account)
+	account, err := csms.ReadAccount("EVtivity", token.Account)
 	if err != nil {
 		return nil, err
 	}

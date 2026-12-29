@@ -5,10 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 // maxBodyBytes bounds how much of a body the adapter reads.
@@ -56,16 +56,9 @@ func (t *Target) ask(
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+t.cfg.Token)
 
-	resp, err := t.cfg.HTTPClient.Do(req)
+	resp, err := csms.Exchange(t.cfg.HTTPClient, req)
 	if err != nil {
-		return "", fmt.Errorf("%w: %w", control.ErrCSMSUnavailable, err)
-	}
-	defer resp.Body.Close() //nolint:errcheck // the answer is read by then
-
-	answer, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
-	if err != nil {
-		return "", fmt.Errorf("%w: read the answer: %w",
-			control.ErrCSMSUnavailable, err)
+		return "", err
 	}
 
 	var done struct {
@@ -73,9 +66,9 @@ func (t *Target) ask(
 	}
 
 	// Not each answer has a status.
-	_ = json.Unmarshal(answer, &done)
+	_ = json.Unmarshal(resp.Body, &done)
 
-	return done.Status, result(resp.StatusCode, answer)
+	return done.Status, result(resp.Status, resp.Body)
 }
 
 // result turns the answer of the gateway into an error of package control.

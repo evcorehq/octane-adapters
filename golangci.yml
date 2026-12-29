@@ -73,6 +73,8 @@ linters:
         - github.com/evcorehq/ocpp201messages/*
         - github.com/evcorehq/ocpp21types
         - github.com/evcorehq/ocpp21messages/*
+        # These errors say already what the adapter could not do.
+        - github.com/evcorehq/octaneadapters/internal/*
     depguard:
       rules:
         main:

@@ -30,6 +30,7 @@ import (
 
 	"github.com/evcorehq/octaneadapters/codetics"
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 const (
@@ -66,7 +67,7 @@ func run(
 		HTTPClient: &http.Client{ //nolint:exhaustruct_v5 // defaults are wanted
 			Timeout: requestTimeout,
 		},
-		CommandDone: logCommand(logger),
+		CommandDone: csms.LogCommand(logger),
 		APIURL:      cmp.Or(getenv("CODETICS_API_URL"), defaultURL),
 		APIToken:    getenv("CODETICS_API_TOKEN"),
 		CostMode:    getenv("CODETICS_COST_MODE"),
@@ -83,12 +84,4 @@ func run(
 	}
 
 	return nil
-}
-
-// logCommand logs the outcome of a command that outlived its control call.
-func logCommand(logger *slog.Logger) func(string, string, error) {
-	return func(stationID, action string, err error) {
-		logger.Info("command finished", "station", stationID,
-			"action", action, "error", err)
-	}
 }

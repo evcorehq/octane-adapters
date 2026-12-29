@@ -40,6 +40,7 @@ import (
 
 	"github.com/evcorehq/octaneadapters/control"
 	"github.com/evcorehq/octaneadapters/eveys"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 const (
@@ -78,7 +79,7 @@ func run(
 		HTTPClient: &http.Client{ //nolint:exhaustruct_v5 // defaults are wanted
 			Timeout: requestTimeout,
 		},
-		CommandDone:  logCommand(logger),
+		CommandDone:  csms.LogCommand(logger),
 		URL:          cmp.Or(getenv("EVEYS_URL"), defaultURL),
 		Token:        getenv("EVEYS_TOKEN"),
 		BackendToken: getenv("EVEYS_BACKEND_TOKEN"),
@@ -126,12 +127,4 @@ func backendError(ctx context.Context) error {
 	}
 
 	return err //nolint:wrapcheck // run adds what it did
-}
-
-// logCommand logs the outcome of a command that outlived its control call.
-func logCommand(logger *slog.Logger) func(string, string, error) {
-	return func(stationID, action string, err error) {
-		logger.Info("command finished", "station", stationID,
-			"action", action, "error", err)
-	}
 }

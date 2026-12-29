@@ -6,18 +6,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 const (
-	// maxAnswerBytes bounds how much of an answer the adapter reads.
-	maxAnswerBytes = 1 << 20
 	// noSecurity is the security profile of a station without one.
 	noSecurity = 0
 	slash      = "/"
@@ -318,23 +316,16 @@ func (t *Target) send(
 		return err
 	}
 
-	resp, err := t.cfg.HTTPClient.Do(req)
+	resp, err := csms.Exchange(t.cfg.HTTPClient, req)
 	if err != nil {
-		return fmt.Errorf("%w: %w", control.ErrCSMSUnavailable, err)
-	}
-	defer resp.Body.Close() //nolint:errcheck // the answer is read by then
-
-	answer, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswerBytes))
-	if err != nil {
-		return fmt.Errorf("%w: read the answer: %w",
-			control.ErrCSMSUnavailable, err)
+		return err
 	}
 
-	if resp.StatusCode != http.StatusOK {
-		return &refusal{status: resp.StatusCode, body: string(answer)}
+	if resp.Status != http.StatusOK {
+		return &refusal{status: resp.Status, body: string(resp.Body)}
 	}
 
-	return read(answer, result)
+	return read(resp.Body, result)
 }
 
 // request returns the request with body as JSON, if there is one.

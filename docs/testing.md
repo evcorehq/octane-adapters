@@ -228,7 +228,8 @@ CI runs the same commands. Run `make check` before pushing.
   `template/`, `codetics/`, `eveys/`, `evserverlite/`, `evtivity/`, `nanocsms/`,
   `ocppcs/`, `opencpo/` and `steve/` have the same kind of test, in
   `target_functional_test.go`. The tests in `cmd/` start each program and stop
-  it.
+  it, with the helpers of `internal/testutil`.
+- Unit and functional tests: `internal/csms`, the code that the adapters share.
 - Integration tests: none. This module holds no SQL.
 - End-to-end tests: `rig/run.sh <csms>` runs Octane stories against a CSMS in
   Docker, through its adapter, after `octane adapter check`. The workflow "Rig"

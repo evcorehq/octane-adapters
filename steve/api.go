@@ -5,14 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
-
-// maxAnswerBytes bounds how much of an answer the adapter reads.
-const maxAnswerBytes = 1 << 22
 
 // apiError is an answer of the REST API that is no success.
 type apiError struct {
@@ -80,22 +77,15 @@ type answer struct {
 	status   int
 }
 
-// send sends the request, and reads the whole answer.
+// send sends the request, and returns what the adapter needs of the answer.
 func send(client *http.Client, req *http.Request) (answer, error) {
-	resp, err := client.Do(req)
+	resp, err := csms.Exchange(client, req)
 	if err != nil {
-		return answer{}, fmt.Errorf("%w: %w", control.ErrCSMSUnavailable, err)
-	}
-	defer resp.Body.Close() //nolint:errcheck // the answer is read by then
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswerBytes))
-	if err != nil {
-		return answer{}, fmt.Errorf("%w: read the answer: %w",
-			control.ErrCSMSUnavailable, err)
+		return answer{}, err
 	}
 
 	return answer{
-		body: string(body), location: resp.Header.Get("Location"),
-		status: resp.StatusCode,
+		body: string(resp.Body), location: resp.Header.Get("Location"),
+		status: resp.Status,
 	}, nil
 }

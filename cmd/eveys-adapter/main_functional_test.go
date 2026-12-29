@@ -3,18 +3,13 @@
 package main
 
 import (
-	"bytes"
-	"context"
 	"log/slog"
-	"net/http"
-	"strings"
 	"testing"
-	"time"
+
+	"github.com/evcorehq/octaneadapters/internal/testutil"
 )
 
 const (
-	startTimeout = 5 * time.Second
-	oneResult    = 1
 	settingURL   = "EVEYS_URL"
 	settingToken = "EVEYS_TOKEN"
 
@@ -27,63 +22,15 @@ const (
 	secret                = "secret"
 )
 
-func env(values map[string]string) func(string) string {
-	return func(name string) string { return values[name] }
-}
-
 func TestRunServesAndStops(t *testing.T) {
 	t.Parallel()
 
-	ctx, cancel := context.WithCancel(t.Context())
-	ready := make(chan string, oneResult)
-	done := make(chan error, oneResult)
-	logger := slog.New(slog.DiscardHandler)
-	settings := env(map[string]string{
-		settingAddress:        anyPort,
-		"CONTROL_TOKEN":       secret,
+	testutil.CheckServesAndStops(t, run, map[string]string{
 		settingURL:            localURL,
 		settingToken:          secret,
 		settingBackendToken:   secret,
 		settingBackendAddress: anyPort,
 	})
-
-	go func() {
-		done <- run(ctx, settings, logger,
-			func(address string) { ready <- address })
-	}()
-
-	var addr string
-
-	select {
-	case addr = <-ready:
-	case <-time.After(startTimeout):
-		t.Fatal("run did not start")
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut,
-		"http://"+addr+"/v1/stations/CP01",
-		strings.NewReader(`{"ocppVersion":"1.6"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_ = resp.Body.Close()
-
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status = %d, want 401 without the token", resp.StatusCode)
-	}
-
-	cancel()
-
-	err = <-done
-	if err != nil {
-		t.Fatalf("run = %v, want nil after cancel", err)
-	}
 }
 
 func TestRunBadSettings(t *testing.T) {
@@ -101,24 +48,10 @@ func TestRunBadSettings(t *testing.T) {
 			settingAddress: badPort,
 		},
 	} {
-		err := run(t.Context(), env(values),
+		err := run(t.Context(), testutil.Env(values),
 			slog.New(slog.DiscardHandler), nil)
 		if err == nil {
 			t.Errorf("run(%v) = nil, want an error", values)
 		}
-	}
-}
-
-func TestLogCommand(t *testing.T) {
-	t.Parallel()
-
-	var logged bytes.Buffer
-
-	logCommand(slog.New(slog.NewTextHandler(&logged, nil)))(
-		"CP01", "Reset", context.DeadlineExceeded)
-
-	const want = `station=CP01 action=Reset error="context deadline exceeded"`
-	if !strings.Contains(logged.String(), want) {
-		t.Errorf("log = %s, want %s", logged.String(), want)
 	}
 }

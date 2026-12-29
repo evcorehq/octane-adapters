@@ -31,6 +31,7 @@ import (
 
 	"github.com/evcorehq/octaneadapters/control"
 	"github.com/evcorehq/octaneadapters/evserverlite"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 const (
@@ -76,7 +77,7 @@ func run(
 				IdleConnTimeout: idleTimeout,
 			},
 		},
-		CommandDone: logCommand(logger),
+		CommandDone: csms.LogCommand(logger),
 		URL:         cmp.Or(getenv("EVSERVERLITE_URL"), defaultURL),
 		Tenant:      cmp.Or(getenv("EVSERVERLITE_TENANT"), defaultTenant),
 		Email:       getenv("EVSERVERLITE_EMAIL"),
@@ -94,11 +95,4 @@ func run(
 	}
 
 	return nil
-}
-
-func logCommand(logger *slog.Logger) func(string, string, error) {
-	return func(stationID, action string, err error) {
-		logger.Info("command finished", "station", stationID,
-			"action", action, "error", err)
-	}
 }

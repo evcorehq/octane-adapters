@@ -8,18 +8,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 // ErrConfig means a [Config] field is missing or wrong.
@@ -99,8 +98,7 @@ type Target struct {
 
 	mu    sync.Mutex
 	token string
-	// versions holds the OCPP version of each station that speaks another
-	// one than OCPP 1.6.
+	// versions holds the OCPP version of each registered station.
 	versions map[string]string
 	// last is the id token that was provisioned last.
 	last string
@@ -399,7 +397,7 @@ func (t *Target) authorizationColumns(
 	ctx context.Context,
 	token control.IDToken,
 ) (map[string]any, error) {
-	account, err := readAccount(token.Account)
+	account, err := csms.ReadAccount("CitrineOS", token.Account)
 	if err != nil {
 		return nil, err
 	}
@@ -410,10 +408,14 @@ func (t *Target) authorizationColumns(
 		"groupAuthorizationId": nil,
 		// A story can leave a transaction open.
 		"concurrentTransaction": true,
-		columnPrepaid:           account.Balance != nil,
-		columnBalance:           account.Balance,
+		columnPrepaid:           account.Balance != "",
+		columnBalance:           nil,
 		columnTokenType:         cmp.Or(token.Type, idTokenType),
 		fieldUpdatedAt:          t.timestamp(),
+	}
+
+	if account.Balance != "" {
+		set[columnBalance] = account.Balance
 	}
 
 	if token.ExpiryDate != nil {
@@ -432,46 +434,6 @@ func (t *Target) authorizationColumns(
 	set["groupAuthorizationId"] = groupID
 
 	return set, nil
-}
-
-// account is what CitrineOS can keep about the driver of a token.
-type account struct {
-	// Balance is the credit of a prepaid card, in the currency.
-	Balance *json.Number `json:"balance"`
-	// EnergyTransfer are the energy transfer modes that the driver may use.
-	EnergyTransfer []string `json:"energyTransfer"`
-}
-
-// readAccount returns the account of a token. CitrineOS sends a driver no
-// tariff, and has no list of allowed energy transfer modes: it allows each one.
-// So only a list that has a mode of bidirectional charging is true for it.
-func readAccount(data json.RawMessage) (account, error) {
-	var read account
-
-	if data == nil {
-		return read, nil
-	}
-
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-
-	err := decoder.Decode(&read)
-	if err != nil {
-		return account{}, fmt.Errorf("%w: CitrineOS cannot store the account "+
-			"%s: %w", control.ErrNotSupported, data, err)
-	}
-
-	bidirectional := func(mode string) bool {
-		return strings.HasSuffix(mode, "_BPT")
-	}
-
-	if read.EnergyTransfer != nil &&
-		!slices.ContainsFunc(read.EnergyTransfer, bidirectional) {
-		return account{}, fmt.Errorf("%w: CitrineOS allows a driver each "+
-			"energy transfer mode", control.ErrNotSupported)
-	}
-
-	return read, nil
 }
 
 // lastToken returns the id token that was provisioned last, or "".
@@ -842,20 +804,11 @@ func (t *Target) do(
 		req.Header.Set(name, value)
 	}
 
-	resp, err := t.client.Do(req)
+	resp, err := csms.Exchange(t.client, req)
 	if err != nil {
-		return noStatus, nil, fmt.Errorf("%w: %s %s: %w",
-			control.ErrCSMSUnavailable, method, req.URL.Path, err)
+		return noStatus, nil, fmt.Errorf("%s %s: %w",
+			method, req.URL.Path, err)
 	}
 
-	answer, err := io.ReadAll(resp.Body)
-	closeErr := resp.Body.Close()
-
-	err = errors.Join(err, closeErr)
-	if err != nil {
-		return noStatus, nil, fmt.Errorf("%w: %s %s: read answer: %w",
-			control.ErrCSMSUnavailable, method, req.URL.Path, err)
-	}
-
-	return resp.StatusCode, answer, nil
+	return resp.Status, resp.Body, nil
 }

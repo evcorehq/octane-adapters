@@ -6,17 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 const (
 	// apiPath is the part that all addresses of the API start with.
 	apiPath = "/api/v1"
-	// maxAnswerBytes bounds how much of an answer the adapter reads.
-	maxAnswerBytes = 1 << 20
 )
 
 // errStationAnswer says that the CSMS sent a command, and that the station
@@ -89,20 +87,13 @@ func (t *Target) newRequest(
 
 // do sends the request, and returns the text of a successful answer.
 func (t *Target) do(req *http.Request) ([]byte, error) {
-	resp, err := t.cfg.HTTPClient.Do(req)
+	resp, err := csms.Exchange(t.cfg.HTTPClient, req)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", control.ErrCSMSUnavailable, err)
-	}
-	defer resp.Body.Close() //nolint:errcheck // the answer is read by then
-
-	text, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswerBytes))
-	if err != nil {
-		return nil, fmt.Errorf("%w: read the answer: %w",
-			control.ErrCSMSUnavailable, err)
+		return nil, err
 	}
 
-	return text, statusError(
-		resp.StatusCode, req.Method+" "+req.URL.Path, text)
+	return resp.Body, statusError(
+		resp.Status, req.Method+" "+req.URL.Path, resp.Body)
 }
 
 // statusError returns the error for an answer of the CSMS, or nil. The text of

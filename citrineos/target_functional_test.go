@@ -290,7 +290,8 @@ func TestSetBootNotification(t *testing.T) {
 	got := fake.last()
 	if got.line != "PUT /commands/bootConfig?ocppConnectionName=CP01"+
 		"&tenantId=1" || got.body[fieldStatus] != "Pending" ||
-		got.body["heartbeatInterval"] != float64(bootInterval) {
+		got.body["heartbeatInterval"] != float64(bootInterval) ||
+		got.body["bootRetryInterval"] != float64(bootInterval) {
 		t.Fatalf(requestFmt, got.line, got.body)
 	}
 
@@ -307,28 +308,6 @@ func TestSetBootNotification(t *testing.T) {
 	if hasInterval || fake.tokens != tenantID {
 		t.Fatalf("body = %v, tokens = %d; want no interval, cached token",
 			fake.last().body, fake.tokens)
-	}
-}
-
-// A station that waits tries again after the same interval.
-func TestSetBootNotificationPending(t *testing.T) {
-	t.Parallel()
-
-	fake := newFake()
-	interval := bootInterval
-
-	err := newTarget(t, fake).SetBootNotification(t.Context(), stationID,
-		control.BootNotification{
-			Status:   ocpp16types.RegistrationStatusPending,
-			Interval: &interval,
-		})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	body := fake.last().body
-	if body["bootRetryInterval"] != float64(bootInterval) {
-		t.Fatalf("body = %v, want the retry interval", body)
 	}
 }
 
@@ -801,12 +780,6 @@ func TestRegisterStationPasswordRefused(t *testing.T) {
 		if !errors.Is(err, control.ErrCSMSRefused) {
 			t.Errorf(refusedFmt, body, err)
 		}
-	}
-
-	err := closedTarget(t).RegisterStation(t.Context(), stationID,
-		noPassword())
-	if !errors.Is(err, control.ErrCSMSUnavailable) {
-		t.Errorf(unavailableFmt, "unreachable", err)
 	}
 }
 
