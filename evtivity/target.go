@@ -86,7 +86,9 @@ type station struct {
 
 // RegisterStation makes the station known and accepted, with its security
 // profile and its password. EVtivity changes the OCPP version of a known
-// station by itself, when the station connects with another one.
+// station by itself, when the station connects with another one. It gives a
+// connected station no lower profile, so RegisterStation waits up to 10 seconds
+// until EVtivity notices that the station disconnected.
 func (t *Target) RegisterStation(
 	ctx context.Context,
 	stationID string,
@@ -130,8 +132,8 @@ func (t *Target) RegisterStation(
 }
 
 const (
-	// disconnectWait is how long a station can stay connected in EVtivity
-	// after it closed its connection.
+	// disconnectWait is how long setSecurity waits until EVtivity notices that
+	// a station closed its connection.
 	disconnectWait = 10 * time.Second
 	// disconnectPoll is the time between two requests meanwhile.
 	disconnectPoll = 200 * time.Millisecond
@@ -145,21 +147,30 @@ func (t *Target) setSecurity(
 	row station,
 	security map[string]any,
 ) error {
-	deadline := time.After(disconnectWait)
+	_, err := t.call(ctx, http.MethodPatch, stationPath(row), security, nil)
 
-	for {
-		_, err := t.call(ctx, http.MethodPatch, stationPath(row), security, nil)
-		if !hasCode(err, codeDowngrade) {
-			return err
-		}
+	ctx, cancel := context.WithTimeout(ctx, disconnectWait)
+	defer cancel()
 
-		select {
-		case <-ctx.Done():
-			return err
-		case <-deadline:
-			return err
-		case <-time.After(disconnectPoll):
+	for hasCode(err, codeDowngrade) {
+		refused := err
+
+		pause(ctx, disconnectPoll)
+
+		_, err = t.call(ctx, http.MethodPatch, stationPath(row), security, nil)
+		if err != nil && ctx.Err() != nil {
+			return refused
 		}
+	}
+
+	return err
+}
+
+// pause waits for the duration, or until the context ends.
+func pause(ctx context.Context, duration time.Duration) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(duration):
 	}
 }
 
