@@ -10,6 +10,11 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- An adapter for
+  [EV Supervision Lite](https://github.com/codetics-software/ev-server-lite), for
+  OCPP 1.6 and 2.0.1: the package `evserverlite`, the program
+  `cmd/evserverlite-adapter` and `rig/evserverlite`. It sets up stations and id
+  tokens, and sends every command that the server has an API for.
 - An adapter for [nano-csms](https://github.com/starepravo/nano-csms), for OCPP
   1.6: the package `nanocsms`, the program `cmd/nanocsms-adapter` and
   `rig/nanocsms`. It sends every command of OCPP 1.6, without the ones of the

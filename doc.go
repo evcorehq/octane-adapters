@@ -15,6 +15,7 @@
 //     for another CSMS. Copy it, and follow docs/write-an-adapter.md.
 //   - [github.com/evcorehq/octaneadapters/citrineos],
 //     [github.com/evcorehq/octaneadapters/codetics],
+//     [github.com/evcorehq/octaneadapters/evserverlite],
 //     [github.com/evcorehq/octaneadapters/evtivity],
 //     [github.com/evcorehq/octaneadapters/nanocsms],
 //     [github.com/evcorehq/octaneadapters/ocppcs],
