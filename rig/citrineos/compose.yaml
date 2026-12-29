@@ -10,6 +10,11 @@
 #   websocket-servers.json  two more servers, with an ECDSA certificate, because
 #                           CitrineOS has one certificate for each port
 #   ...INTEGRATIONS_V2GCA   the lab instead of Hubject, which needs an account
+#   NODE_EXTRA_CA_CERTS     the root certificate of the run, for vat-service
+#
+# CitrineOS asks VIES of the European Commission about each VAT number. The
+# service vat-service has that host name in the network of the rig, so a run needs
+# no Internet and no VAT number of a real company.
 #
 # Test credentials only. Never put real credentials in this file.
 #
@@ -31,6 +36,14 @@ services:
 
   lab:
     extends: {file: ../services.yaml, service: lab}
+
+  vat-service:
+    extends: {file: ../services.yaml, service: lab}
+    environment:
+      LAB_TLS_LISTEN_ADDRESS: 0.0.0.0:443
+    networks:
+      default:
+        aliases: [ec.europa.eu]
 
   octane:
     extends: {file: ../services.yaml, service: octane}
@@ -92,6 +105,7 @@ services:
       CITRINEOS_FILEACCESS_LOCAL_DEFAULTFILEPATH: /usr/local/apps/citrineos/apps/ocpp-server/dist/assets
       CITRINEOS_SWAGGER_LOGOPATH: /usr/local/apps/citrineos/apps/ocpp-server/dist/assets/logo.png
       CITRINEOS_INTEGRATIONS_CHARGINGSTATIONCA: "{}"
+      NODE_EXTRA_CA_CERTS: /tls/ca.pem
       CITRINEOS_INTEGRATIONS_V2GCA: '{"hubject":{"baseUrl":"http://lab:8110","tokenUrl":"http://lab:8110/token"}}'
     volumes:
       - tls:/tls:ro
@@ -115,6 +129,8 @@ services:
       amqp-broker:
         condition: service_healthy
       lab:
+        condition: service_healthy
+      vat-service:
         condition: service_healthy
 
   # The metadata of CitrineOS for the GraphQL API.

@@ -16,6 +16,8 @@ stories, next to each other:
   OCPP 2.x).
 - A log server. [NewLogServer] takes the files that a station uploads, only with
   the user and the password that it expects (use case N01).
+- The service that checks VAT numbers. [VATNumbers] answers like VIES of the
+  European Commission (use case C18 of OCPP 2.1).
 
 [Contracts.Values] and [LogValues] give Octane the values that change with each
 run: Octane takes them with its flag --values-file.
@@ -60,6 +62,7 @@ Output:
 | --- | --- |
 | [`LogValues`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#LogValues) | LogValues returns the values of the log servers for the stories, by name: the locations with the user, for HTTP and for HTTPS. |
 | [`NewLogServer`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#NewLogServer) | NewLogServer returns a server that takes the files that a station uploads with HTTP POST or PUT (N01.FR.26). |
+| [`VATNumbers`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#VATNumbers) | VATNumbers returns a server that answers POST VATPath like VIES. |
 | [`Contracts`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#Contracts) | Contracts holds the contract certificates of a run, and the CAs of the parties around them. |
 | [`NewContracts`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#NewContracts) | NewContracts makes a sub CA below the V2G root in the two PEM files, and the contract certificates below that sub CA. |
 | [`HashData`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#HashData) | HashData is OCSPRequestDataType of OCPP 2.x (Part 2): what an OCSP responder needs to know a certificate. |
@@ -67,6 +70,7 @@ Output:
 | [`ValidEMAID`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#ValidEMAID) | ValidEMAID is the one of the contract that is valid. |
 | [`RevokedEMAID`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#RevokedEMAID) | RevokedEMAID is the one of the contract that is revoked. |
 | [`PoolPath`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#PoolPath) | PoolPath is the path of a contract certificate pool, as Codetics OCPP asks one. |
+| [`VATPath`](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#VATPath) | VATPath is the path of VIES, the service of the European Commission that checks VAT numbers. |
 
 The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab).
 This package is part of [`octaneadapters`](../README.md).
@@ -81,3 +85,4 @@ then run `make readmes`._
 [LogValues]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#LogValues
 [NewContracts]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#NewContracts
 [NewLogServer]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#NewLogServer
+[VATNumbers]: https://pkg.go.dev/github.com/evcorehq/octaneadapters/lab#VATNumbers

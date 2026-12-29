@@ -8,6 +8,7 @@ Some Octane stories need other parties than a station and a CSMS. The program
 | OCSP responder | Knows a valid and a revoked contract certificate, and their sub CA | OCPP 2.0.1 and 2.1, use cases C07 and M06 |
 | Contract certificate provider | Signs V2G certificates of stations, and answers the certificate requests of an EV | OCPP 2.0.1 and 2.1, use cases A02, M01 and M02 |
 | Log server | Takes a file over HTTP or HTTPS, with a user and a password | OCPP 2.1, use case N01 |
+| VAT service | Answers like VIES of the European Commission, and knows only DE123456789 | OCPP 2.1, use case C18 |
 
 ## Start it
 

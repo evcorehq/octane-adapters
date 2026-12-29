@@ -66,7 +66,7 @@ set it too. These are the same for each CSMS:
 - **Stations of their own.** With `octane run --own-stations`, each story has a
   new station, so that a story does not see what an earlier one left behind.
 - **The lab** ([lab.md](lab.md)) is the OCSP responder, the provider of
-  contract certificates and the log server.
+  contract certificates, the log server and the VAT service.
 - **Test credentials** are in the compose files. They protect nothing.
 
 ## The setup of each CSMS
@@ -100,7 +100,9 @@ ones that change a result:
   is the provider of contract certificates in place of Hubject, which needs an
   account. For a station with a security profile, the adapter adds the EVSE and
   the connector, because CitrineOS adds none for a station that it knows. It
-  stores a new password after the station has accepted it.
+  stores a new password after the station has accepted it. CitrineOS asks VIES
+  of the European Commission about VAT numbers, and the lab has that host name
+  in the network of the rig.
 - **EV Supervision Lite**: stations without a password are allowed, for
   security profile 0. The server makes the password of a station itself, and
   the adapter gives it to Octane (ADR 0047 of Octane).

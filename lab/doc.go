@@ -10,6 +10,8 @@
 //     and M02 of OCPP 2.x).
 //   - A log server. [NewLogServer] takes the files that a station uploads, only
 //     with the user and the password that it expects (use case N01).
+//   - The service that checks VAT numbers. [VATNumbers] answers like VIES of
+//     the European Commission (use case C18 of OCPP 2.1).
 //
 // [Contracts.Values] and [LogValues] give Octane the values that change with
 // each run: Octane takes them with its flag --values-file.

@@ -53,9 +53,14 @@ with the section names of Conventional Changelog. The project follows
 - The lab answers as a contract certificate pool at `/pool`, for Codetics OCPP
   and EV Supervision Lite. It is the contract certificate provider of EVtivity
   too.
+- The lab checks VAT numbers like VIES of the European Commission, for
+  CitrineOS.
 
 ### Bug Fixes
 
+- The adapter for Codetics OCPP sets, clears and updates charging profiles with
+  the API for profiles. Codetics OCPP kept no profile that the adapter sent as a
+  raw command, so a station could not ask for it again.
 - The adapter for Eveys stores a new password when the station has accepted it.
 - The adapter for CitrineOS does the same in OCPP 1.6, and adds the connector of
   a station with a security profile.
