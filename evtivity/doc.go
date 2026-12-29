@@ -6,7 +6,9 @@
 //   - Register a station: GET /v1/stations finds it, POST /v1/stations creates
 //     it. A blocked station is unblocked and a pending one is approved, so the
 //     CSMS accepts its BootNotification under each registration policy. PATCH
-//     /v1/stations/{id} sets the security profile and the password.
+//     /v1/stations/{id} sets the security profile and the password. EVtivity
+//     gives a connected station no lower profile, so the adapter waits up to 10
+//     seconds until EVtivity notices that the station disconnected.
 //   - Provision an id token: GET, POST, PATCH and DELETE /v1/tokens.
 //   - Ask the CSMS to send a command: POST
 //     /v1/ocpp/commands/v16/{action} for a station of OCPP 1.6, and

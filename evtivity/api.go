@@ -29,6 +29,7 @@ const (
 	codeNotPending      = "NOT_PENDING"
 	codeNotBlocked      = "NOT_BLOCKED"
 	codeWrongVersion    = "OCPP_VERSION_MISMATCH"
+	codeDowngrade       = "SECURITY_PROFILE_DOWNGRADE"
 	//nolint:gosec // an error code
 	codeCredentials = "STATION_CREDENTIALS_ROUTE_REQUIRED"
 )
