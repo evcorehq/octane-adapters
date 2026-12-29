@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,6 +18,11 @@ const (
 	// maxAnswerBytes bounds how much of an answer the adapter reads.
 	maxAnswerBytes = 1 << 20
 )
+
+// errStationAnswer says that the CSMS sent a command, and that the station
+// answered it with a CALLERROR, or not at all. The story reads that on the
+// wire, so for a command it is no error.
+var errStationAnswer = errors.New("the station did not accept the command")
 
 // send sends body as JSON, or nothing when it is nil, and turns the answer of
 // the CSMS into an error of package control. When answer is not nil, it gets
@@ -106,9 +112,8 @@ func statusError(status int, request string, answer []byte) error {
 		return fmt.Errorf("%w: %s: %s",
 			control.ErrUnknownStation, request, answer)
 	case status == http.StatusBadGateway, status == http.StatusGatewayTimeout:
-		// The CSMS sent the command. The station answered it with a CALLERROR,
-		// or not at all: the story reads that on the wire.
-		return nil
+		return fmt.Errorf("%w: %w: %s: HTTP %d: %s", control.ErrCSMSRefused,
+			errStationAnswer, request, status, answer)
 	default:
 		return fmt.Errorf("%w: %s: HTTP %d: %s",
 			control.ErrCSMSRefused, request, status, answer)

@@ -70,7 +70,9 @@ type fakeCitrine struct {
 	accepted map[string]int
 	restBody string
 	// refused is a path that gets the status 400.
-	refused    string
+	refused string
+	// failures is the number of new passwords that the CSMS fails to store.
+	failures   int
 	exchanges  []exchange
 	tokens     int
 	restStatus int
@@ -88,6 +90,7 @@ func newFake() *fakeCitrine {
 		accepted:   map[string]int{},
 		restBody:   "",
 		refused:    "",
+		failures:   never,
 		exchanges:  nil,
 		tokens:     notSet,
 		restStatus: notSet,
@@ -128,16 +131,30 @@ func (f *fakeCitrine) ServeHTTP(writer http.ResponseWriter, req *http.Request) {
 			writer.WriteHeader(http.StatusBadRequest)
 		}
 
-		// One station variable gets one answer, not a list.
-		if f.restBody == successBody &&
-			strings.HasSuffix(req.URL.Path, "/provisionStationVariables") {
-			_, _ = io.WriteString(writer, `{"success":true}`)
-
+		if f.restBody == successBody && f.serveOne(writer, req.URL.Path) {
 			return
 		}
 
 		f.serveREST(writer)
 	}
+}
+
+// serveOne answers a request that gets one confirmation, not a list. It reports
+// whether path is such a request.
+func (f *fakeCitrine) serveOne(writer http.ResponseWriter, path string) bool {
+	switch {
+	case strings.HasSuffix(path, "/setStationPassword") && f.failures > never:
+		f.failures--
+
+		_, _ = io.WriteString(writer, `{"success":false}`)
+	case strings.HasSuffix(path, "/setStationPassword"),
+		strings.HasSuffix(path, "/provisionStationVariables"):
+		_, _ = io.WriteString(writer, `{"success":true}`)
+	default:
+		return false
+	}
+
+	return true
 }
 
 func (f *fakeCitrine) serveGraphQL(writer http.ResponseWriter, raw []byte) {

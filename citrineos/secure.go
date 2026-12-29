@@ -105,7 +105,8 @@ func (t *Target) keepPassword(
 // accepted it. CitrineOS keeps each accepted key of an OCPP 1.6 station, but
 // does not use this one as the password. Its operator has to set the password
 // too, with setOnCharger: "the station has it already". When the station does
-// not accept the password in time, the old one stays.
+// not accept the password in time, the old one stays. After an error of
+// CitrineOS storeAccepted tries again: the station uses the new password.
 func (t *Target) storeAccepted(ctx context.Context, name, value string) {
 	ctx, cancel := context.WithTimeout(ctx, answerLimit)
 	defer cancel()
@@ -123,11 +124,8 @@ func (t *Target) storeAccepted(ctx context.Context, name, value string) {
 			varName: name, varTenant: t.cfg.TenantID,
 			"key": keyPassword, "value": value,
 		})
-		if err == nil && row != noID {
-			// Without the password, the CSMS refuses the station: that shows
-			// an error here.
-			_ = t.setPassword(ctx, name, password)
-
+		if err == nil && row != noID &&
+			t.setPassword(ctx, name, password) == nil {
 			return
 		}
 

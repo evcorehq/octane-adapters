@@ -52,7 +52,8 @@ func (t *Target) SignRequests(
 	}
 }
 
-// signWaiting signs each request that waits.
+// signWaiting signs each request that waits. One that it can't sign does not
+// stop the others.
 func (t *Target) signWaiting(
 	ctx context.Context,
 	authority *tls.Certificate,
@@ -71,23 +72,27 @@ func (t *Target) signWaiting(
 		return fmt.Errorf("list the certificate requests: %w", err)
 	}
 
+	var failed []error
+
 	for _, row := range answer.Data {
 		signed, err := sign(row.CSR, authority)
 		if err != nil {
-			return fmt.Errorf("%w: sign request %d: %w",
-				control.ErrCSMSRefused, row.ID, err)
+			failed = append(failed, fmt.Errorf("%w: sign request %d: %w",
+				control.ErrCSMSRefused, row.ID, err))
+
+			continue
 		}
 
 		_, err = t.call(ctx, http.MethodPost,
 			list+"/"+strconv.Itoa(row.ID)+"/sign",
 			map[string]string{"signedCertificateChain": signed}, nil)
 		if err != nil {
-			return fmt.Errorf("give the certificate of request %d: %w",
-				row.ID, err)
+			failed = append(failed, fmt.Errorf(
+				"give the certificate of request %d: %w", row.ID, err))
 		}
 	}
 
-	return nil
+	return errors.Join(failed...)
 }
 
 // sign returns the certificate for a request, in PEM.

@@ -69,11 +69,16 @@ octane --config /rig/octane.yml --no-cache run /tmp/certificate.story \
 story=$!
 
 request=
-for ((second = 0; second < 30; second++)); do
+# The story has 35 seconds before it asks, and Octane needs a moment to start.
+for ((second = 0; second < 45; second++)); do
   request="$(call GET '/pnc/csr-requests?status=pending' </dev/null | value id)"
   [[ -n "${request}" ]] && break
   sleep 1
 done
+if [[ -z "${request}" ]]; then
+  echo "setup: the station asked for no certificate" >&2
+  exit 1
+fi
 call POST "/pnc/csr-requests/${request}/sign" >/dev/null \
   <<<"{\"signedCertificateChain\":\"$(pem /tls/station.pem)\"}"
 

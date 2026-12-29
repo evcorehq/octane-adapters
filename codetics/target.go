@@ -107,8 +107,6 @@ func (t *Target) RegisterStation(
 	stationID string,
 	wanted control.Station,
 ) error {
-	t.last.Store(stationID)
-
 	body := station{
 		Identity: stationID, Name: stationID, BootPolicy: "Accepted",
 		CostMode:        cmp.Or(t.cfg.CostMode, costCentral),
@@ -130,24 +128,19 @@ func (t *Target) RegisterStation(
 		return err
 	}
 
-	secret := password{Text: wanted.BasicAuthPassword, Hex: nil}
-	if wanted.OCPPVersion == control.Version16 {
-		secret = password{Text: nil, Hex: wanted.BasicAuthPassword}
-	}
-
-	err = t.send(ctx, http.MethodPut,
-		stationPath(stationID)+"/password", secret, nil)
-	if err != nil || body.CostMode != costCentral ||
-		wanted.OCPPVersion == control.Version16 {
+	err = t.setUp(ctx, stationID, wanted, body.CostMode)
+	if err != nil {
 		return err
 	}
 
-	return t.setDefaultTariff(ctx, stationID)
+	t.last.Store(stationID)
+
+	return nil
 }
 
 // SetBootNotification sets the status that the CSMS answers with. The CSMS
 // sends each station the interval of its settings, so the interval of answer
-// has no place.
+// has no place. The stories accept each interval.
 func (t *Target) SetBootNotification(
 	ctx context.Context,
 	stationID string,
@@ -182,6 +175,29 @@ func (t *Target) SendCommand(
 		})
 }
 
+// setUp gives a station that exists its password, and a tariff when the CSMS
+// calculates the cost. OCPP 1.6 has no tariff.
+func (t *Target) setUp(
+	ctx context.Context,
+	stationID string,
+	wanted control.Station,
+	costMode string,
+) error {
+	secret := password{Text: wanted.BasicAuthPassword, Hex: nil}
+	if wanted.OCPPVersion == control.Version16 {
+		secret = password{Text: nil, Hex: wanted.BasicAuthPassword}
+	}
+
+	err := t.send(ctx, http.MethodPut,
+		stationPath(stationID)+"/password", secret, nil)
+	if err != nil || costMode != costCentral ||
+		wanted.OCPPVersion == control.Version16 {
+		return err
+	}
+
+	return t.setDefaultTariff(ctx, stationID)
+}
+
 // command runs a request that makes the CSMS send action to the station. The
 // CSMS answers after the station.
 func (t *Target) command(
@@ -189,7 +205,15 @@ func (t *Target) command(
 	stationID, action string,
 	request func(ctx context.Context) error,
 ) error {
-	err := control.InBackground(ctx, commandWait, request,
+	err := control.InBackground(ctx, commandWait,
+		func(ctx context.Context) error {
+			err := request(ctx)
+			if errors.Is(err, errStationAnswer) {
+				return nil
+			}
+
+			return err
+		},
 		func(err error) { t.cfg.CommandDone(stationID, action, err) },
 	)
 	if err != nil {

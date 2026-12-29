@@ -96,7 +96,9 @@ Four rules hold for each method:
 
 1. **Never ignore a field.** When your CSMS cannot store the group of a token,
    return `ErrNotSupported`. Without that error, the story tests something else
-   than it says, and its result is wrong.
+   than it says, and its result is wrong. The interval of a BootNotification
+   answer is the exception: the stories accept each interval, because some CSMSs
+   have a fixed one.
 2. **Make a step repeatable.** `RegisterStation`, `SetBootNotification` and
    `ProvisionIDToken` run again in each story. The second call with the same
    values must work, and a call with other values must replace the old ones.
@@ -243,7 +245,8 @@ rig/run.sh mycsms score   # all stories, three times, and the Octane Score
 ```
 
 [Reproduce a score](reproduce-a-score.md) explains the runs. Add the name to
-the matrix in `.github/workflows/rig.yml`, so that CI runs it too.
+the matrix in `.github/workflows/rig.yml`, and your package to its `paths`, so
+that CI runs it too.
 
 ## 8. Share it
 

@@ -42,7 +42,8 @@ with the section names of Conventional Changelog. The project follows
 - A `control.Target` can implement `PasswordMaker`, for a CSMS that makes the
   password of a station itself. The adapter for EV Supervision Lite does, so it
   has security profiles 1 to 3. It also changes the password and the security
-  profile of a station, and sends the certificate commands.
+  profile of a station, and sends the certificate commands. `evserverlite.Config`
+  needs `CommandDone` for that: `New` returns `ErrConfig` without it.
 - The adapters for CitrineOS and EVtivity pay at a terminal, scan QR codes,
   limit a transaction and set the prepaid balance of a driver. The one for
   Codetics OCPP also sets a tariff.
@@ -61,6 +62,9 @@ with the section names of Conventional Changelog. The project follows
 - The adapter for Codetics OCPP sets, clears and updates charging profiles with
   the API for profiles. Codetics OCPP kept no profile that the adapter sent as a
   raw command, so a station could not ask for it again.
+- When a CSMS refuses a request for its own settings with the status 502 or 504,
+  the adapter for Codetics OCPP reports it. Only for a command does it mean that
+  the station did not accept it.
 - The adapter for Eveys stores a new password when the station has accepted it.
 - The adapter for CitrineOS does the same in OCPP 1.6, and adds the connector of
   a station with a security profile.

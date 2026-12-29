@@ -144,7 +144,7 @@ const (
 // SetBootNotification sets the onboarding status of the station, which gives
 // its BootNotification the answer: a pending station gets Pending, and a
 // blocked one Rejected. EVtivity sends the interval of its settings, so it does
-// not get the one of the answer.
+// not get the one of the answer. The stories accept each interval.
 func (t *Target) SetBootNotification(
 	ctx context.Context,
 	stationID string,

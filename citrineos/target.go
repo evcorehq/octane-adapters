@@ -292,21 +292,27 @@ func (t *Target) ProvisionIDToken(
 		return err
 	}
 
-	t.mu.Lock()
-	t.last = idToken
-	t.mu.Unlock()
-
 	rowID, err := t.authorizationRowID(ctx, idToken)
 	if err != nil {
 		return err
 	}
 
 	if rowID != noID {
-		return t.graphQL(ctx, updateAuthorization,
+		err = t.graphQL(ctx, updateAuthorization,
 			map[string]any{varID: rowID, varObject: set}, nil)
+	} else {
+		err = t.insertAuthorization(ctx, idToken, set)
 	}
 
-	return t.insertAuthorization(ctx, idToken, set)
+	if err != nil {
+		return err
+	}
+
+	t.mu.Lock()
+	t.last = idToken
+	t.mu.Unlock()
+
+	return nil
 }
 
 // SendCommand asks CitrineOS to send the action to the station through

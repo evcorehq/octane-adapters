@@ -20,6 +20,7 @@ const (
 
 	never = 0
 	once  = 1
+	twice = 2
 	first = 0
 
 	successObject = `{"success":true}`
@@ -122,11 +123,11 @@ func TestRegisterStationConnectorRefused(t *testing.T) {
 }
 
 // waitFor returns the exchanges whose request has the text, as soon as there
-// is one.
-func (f *fakeCitrine) waitFor(text string) []exchange {
+// are count of them.
+func (f *fakeCitrine) waitFor(text string, count int) []exchange {
 	for end := time.Now().Add(acceptLimit); time.Now().Before(end); {
 		found := f.matching(text)
-		if len(found) != never {
+		if len(found) >= count {
 			return found
 		}
 
@@ -137,7 +138,7 @@ func (f *fakeCitrine) waitFor(text string) []exchange {
 }
 
 // CitrineOS keeps the old password until an operator sets the one that the
-// station accepted.
+// station accepted. The adapter tries again when CitrineOS fails to store it.
 func TestSendCommandNewPassword(t *testing.T) {
 	t.Parallel()
 
@@ -145,6 +146,7 @@ func TestSendCommandNewPassword(t *testing.T) {
 
 	fake := newFake()
 	fake.restBody = successBody
+	fake.failures = once
 	target := newTarget(t, fake)
 	password := hex.EncodeToString([]byte(passwordText))
 
@@ -165,9 +167,9 @@ func TestSendCommandNewPassword(t *testing.T) {
 
 	fake.accept(password)
 
-	sent := fake.waitFor(command)
-	if len(sent) != once || sent[first].body["password"] != passwordText {
-		t.Errorf("password requests = %v, want one with %s", sent, passwordText)
+	sent := fake.waitFor(command, twice)
+	if len(sent) != twice || sent[once].body["password"] != passwordText {
+		t.Errorf("password requests = %v, want two with %s", sent, passwordText)
 	}
 
 	if got := fake.matching(`"60"`); len(got) != once {

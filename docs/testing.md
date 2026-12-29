@@ -236,7 +236,10 @@ CI runs the same commands. Run `make check` before pushing.
   the rig. `rig/run.sh <csms> score` runs all of them
   ([Reproduce a score](reproduce-a-score.md)).
 - Fuzz targets: `FuzzHandler` in `control/fuzz_functional_test.go`, for the
-  request bodies of the control contract.
+  request bodies of the control contract; `FuzzProfileCommands` in
+  `codetics/fuzz_functional_test.go`, for the payloads that the adapter reads;
+  `FuzzContractPool` and `FuzzVATNumbers` in `lab/fuzz_functional_test.go`, for
+  the requests of a CSMS to the lab.
 - Benchmarks: none. No path of this module is on the section 7.3 list.
 - Race tests: `TestSignInOnce` in `evtivity/target_functional_test.go`. The
   requests of an adapter share one access token.

@@ -48,6 +48,8 @@ stop() {
 # result, so they stop only the run of CI.
 one() {
   export RIG_RESULTS="${results}/$1" RIG_VERSION="$2" RIG_FILTER="$3"
+  # The report of an earlier run must not pass for one of this run.
+  rm -rf "${RIG_RESULTS:?}/${2:-short}"
   mkdir -p "${RIG_RESULTS}"
   "${compose[@]}" --profile stories down --volumes --remove-orphans >/dev/null 2>&1 || true
   trap stop EXIT
@@ -92,9 +94,14 @@ case "${mode}" in
         versions_of "${run}"
       fi
     done
+    # Wait for all of them, also after one failed: each stops its own servers.
+    failed=0
     for pid in "${pids[@]}"; do
-      wait "${pid}"
+      wait "${pid}" || failed=$?
     done
+    if ((failed)); then
+      exit "${failed}"
+    fi
     reports=()
     for report in "${results}"/score/run-*/*/; do
       reports+=("/results/${report#"${results}"/score/}")

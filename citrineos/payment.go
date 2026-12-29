@@ -93,7 +93,8 @@ func (t *Target) ScanQRCode(
 	}
 
 	// CitrineOS refused the code, so there is no page to pay on.
-	if code.Fault != "" && status >= http.StatusBadRequest {
+	if code.Fault != "" && status >= http.StatusBadRequest &&
+		status < http.StatusInternalServerError {
 		return nil
 	}
 
@@ -229,8 +230,8 @@ const maxStartID = 1 << 31
 // LimitTransaction sets a limit for the transaction of the station. CitrineOS
 // keeps the limit of a transaction that runs. Before that, it knows only a
 // limit of the cost: the balance of a prepaid token, so it goes to the token
-// that was
-// provisioned last.
+// that was provisioned last. The contract does not say which driver comes to
+// the station, so stories that do this one by one get the right token.
 func (t *Target) LimitTransaction(
 	ctx context.Context,
 	stationID string,

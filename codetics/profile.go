@@ -52,14 +52,14 @@ type updateProfile struct {
 
 // profileRequest returns the path below the station and the body that do the
 // command with the charging profiles of the CSMS. It returns no path when the
-// command has no such request.
+// command has no such request, or when the request can't say the same.
 func profileRequest(action string, payload json.RawMessage) (string, any) {
 	const path = "/charging-profiles"
 
 	var cmd profileCommand
 
 	err := decodeKnown(payload, &cmd)
-	if err != nil {
+	if err != nil || !cmd.complete(action) {
 		return "", nil
 	}
 
@@ -69,14 +69,23 @@ func profileRequest(action string, payload json.RawMessage) (string, any) {
 	case "ClearChargingProfile":
 		return path + "/clear", cmd.clear()
 	case "UpdateDynamicSchedule":
-		if cmd.ProfileID == nil {
-			return "", nil
-		}
-
 		return path + "/" + strconv.Itoa(*cmd.ProfileID) + "/dynamic-update",
 			updateProfile{DynamicSchedule: cmd.DynamicSchedule}
 	default:
 		return "", nil
+	}
+}
+
+// complete reports whether a request of the API can say the same as the
+// command.
+func (c profileCommand) complete(action string) bool {
+	switch action {
+	case "SetChargingProfile":
+		return c.EVSEID != nil || c.ConnectorID != nil
+	case "ClearChargingProfile":
+		return c.Criteria == nil || c.ID == nil
+	default:
+		return c.ProfileID != nil
 	}
 }
 
@@ -136,8 +145,9 @@ func (t *Target) sendAction(
 	if path != "" {
 		err := t.send(
 			ctx, http.MethodPost, stationPath(stationID)+path, body, nil)
-		if !errors.Is(err, control.ErrCSMSRefused) &&
-			!errors.Is(err, control.ErrUnknownStation) {
+		if errors.Is(err, errStationAnswer) ||
+			!errors.Is(err, control.ErrCSMSRefused) &&
+				!errors.Is(err, control.ErrUnknownStation) {
 			return err
 		}
 	}

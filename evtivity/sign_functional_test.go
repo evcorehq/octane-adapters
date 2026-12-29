@@ -14,6 +14,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"math/big"
+	"slices"
 	"testing"
 	"time"
 
@@ -68,13 +69,20 @@ func testCA(t *testing.T) *tls.Certificate {
 	}
 }
 
-// waiting is the list with one certificate request.
-func waiting(t *testing.T, request string) answer {
+// waiting is the list with these certificate requests. The last one has the
+// number waitingID.
+func waiting(t *testing.T, requests ...string) answer {
 	t.Helper()
 
-	body, err := json.Marshal(map[string]any{
-		"data": []map[string]any{{"id": waitingID, "csr": request}},
-	})
+	rows := make([]map[string]any, len(requests))
+	id := waitingID
+
+	for index, request := range slices.Backward(requests) {
+		rows[index] = map[string]any{"id": id, "csr": request}
+		id++
+	}
+
+	body, err := json.Marshal(map[string]any{"data": rows})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,6 +145,23 @@ func TestSignRequests(t *testing.T) {
 		leaf.CheckSignatureFrom(authority.Leaf) != nil {
 		t.Errorf("certificate of %s, want one of CP01 that the CA signed",
 			leaf.Subject)
+	}
+}
+
+// A request that is not valid does not stop the ones after it.
+func TestSignRequestsGoesOn(t *testing.T) {
+	t.Parallel()
+
+	target, csms := newTarget(t, map[string]answer{
+		listRequests: waiting(t, "text", newRequest(t)),
+		giveSigned:   ok(stored),
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+
+	target.SignRequests(ctx, testCA(t), func(error) { cancel() })
+
+	if csms.bodies[giveSigned] == "" {
+		t.Error("the second request got no certificate")
 	}
 }
 

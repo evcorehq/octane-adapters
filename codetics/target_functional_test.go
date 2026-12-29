@@ -486,6 +486,22 @@ func TestAnswersOfTheCSMS(t *testing.T) {
 	}
 }
 
+// The same status is an error for a request about the CSMS itself.
+func TestSettingsNotStored(t *testing.T) {
+	t.Parallel()
+
+	csms := new(fakeCSMS)
+	csms.answers = map[string]int{
+		"PATCH " + stationURL: http.StatusBadGateway,
+	}
+
+	err := newTarget(t, csms, nil).RegisterStation(t.Context(), stationID,
+		station(control.Version21, noProfile, nil))
+	if !errors.Is(err, control.ErrCSMSRefused) {
+		t.Errorf("error = %v, want ErrCSMSRefused", err)
+	}
+}
+
 // A command goes on after SendCommand returned, and CommandDone gets its
 // outcome.
 func TestCommandInBackground(t *testing.T) {

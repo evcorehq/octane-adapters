@@ -24,6 +24,8 @@ const (
 	updated     = updateURL + ` {"schedule_update":{"limit":8}}`
 	clearCustom = `{"chargingProfileId":7,"customData":{"vendorId":"x"}}`
 	noUpdateID  = `{"scheduleUpdate":{"limit":8}}`
+	setNowhere  = `{"chargingProfile":{"id":7}}`
+	clearMixed  = `{"id":7,"chargingProfileCriteria":{}}`
 )
 
 // raw returns the request that sends a payload as it is.
@@ -58,6 +60,12 @@ func TestProfileCommands(t *testing.T) {
 		"update": {updateAction, update21, updated},
 		"unknown member": {
 			clearAction, clearCustom, raw(clearAction, clearCustom),
+		},
+		"set without an EVSE": {
+			setAction, setNowhere, raw(setAction, setNowhere),
+		},
+		"clear of two versions": {
+			clearAction, clearMixed, raw(clearAction, clearMixed),
 		},
 		"update without an id": {
 			updateAction, noUpdateID, raw(updateAction, noUpdateID),
