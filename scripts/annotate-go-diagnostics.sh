@@ -20,20 +20,12 @@ while IFS= read -r raw; do
   raw="${raw#vet: }" # go vet writes it before a compile error
   line="$(encode "${raw}")"
 
-  if [[ "${raw}" =~ ^([^:]+):([0-9]+):([0-9]+):[[:space:]](.*)$ ]]; then
-    file="${BASH_REMATCH[1]}"
-    line_no="${BASH_REMATCH[2]}"
-    col_no="${BASH_REMATCH[3]}"
-    message="$(encode "${BASH_REMATCH[4]}")"
-    echo "::${level} file=$(encode "${file}"),line=${line_no},col=${col_no}::${message}"
-    continue
-  fi
-
-  if [[ "${raw}" =~ ^([^:]+):([0-9]+):[[:space:]](.*)$ ]]; then
-    file="${BASH_REMATCH[1]}"
-    line_no="${BASH_REMATCH[2]}"
-    message="$(encode "${BASH_REMATCH[3]}")"
-    echo "::${level} file=$(encode "${file}"),line=${line_no}::${message}"
+  # The column is optional.
+  if [[ "${raw}" =~ ^([^:]+):([0-9]+):(([0-9]+):)?[[:space:]](.*)$ ]]; then
+    place="file=$(encode "${BASH_REMATCH[1]}"),line=${BASH_REMATCH[2]}"
+    column="${BASH_REMATCH[4]:+,col=${BASH_REMATCH[4]}}"
+    message="$(encode "${BASH_REMATCH[5]}")"
+    echo "::${level} ${place}${column}::${message}"
     continue
   fi
 

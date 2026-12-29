@@ -74,24 +74,6 @@ jobs:
           path: reports
           retention-days: 7
 
-  test-example:
-    name: Example tests
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      - name: Run example tests
-        run: go test -mod=readonly -run '^Example' -v ./...
-
   # Fuzzing for FUZZ_TIME per target and the benchmarks are too slow for
   # every pull request. They run here. Each make target runs nothing when
   # the repository has no fuzz target or benchmark.
@@ -111,7 +93,7 @@ jobs:
           cache: false
 
       - name: Run fuzzers (short)
-        run: FUZZPROCS=4 make test-fuzz
+        run: make test-fuzz
 
       - name: Run benchmarks (smoke)
         run: make test-bench

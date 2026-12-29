@@ -44,15 +44,11 @@ reading the spec.
 
 - Go 1.26 or later (the minimum in `go.mod`).
 - `make` and `git`.
-- For `make lint`: [golangci-lint](https://golangci-lint.run/) v2.15.0, the
-  version CI pins. It runs staticcheck, so staticcheck needs no install of
-  its own.
+- For `make lint` and `make format`:
+  [golangci-lint](https://golangci-lint.run/) v2.15.0, the version CI pins. It
+  runs staticcheck and the formatters, so they need no install of their own.
 - For `make lint-md`: [Node.js](https://nodejs.org/), for `npx`. The target
   runs markdownlint-cli at the version that CI pins.
-- For `make format`: [gci](https://github.com/daixiang0/gci),
-  [gofumpt](https://github.com/mvdan/gofumpt),
-  [golines](https://github.com/segmentio/golines) and
-  [ripgrep](https://github.com/BurntSushi/ripgrep) (`rg`).
 - For `make test-integration` and `make test-coverage`: Docker. The
   integration tests start PostgreSQL 19 with Testcontainers
   (docs/testing.md section 5).

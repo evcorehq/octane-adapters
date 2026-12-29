@@ -13,9 +13,8 @@ fi
 tag="$1"
 section="$tag"
 
-if [[ "$tag" =~ ^v0\. ]]; then
-  section="$tag"
-elif [[ "$tag" =~ ^v[0-9] ]]; then
+# The sections of the versions before 1.0.0 keep the v.
+if [[ "$tag" =~ ^v[1-9] ]]; then
   section="${tag#v}"
 fi
 

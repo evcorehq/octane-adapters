@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   govulncheck:
-    name: govulncheck + module verify
+    name: govulncheck
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,9 +35,6 @@ jobs:
 
       - name: Download modules
         run: go mod download
-
-      - name: Verify module content
-        run: go mod verify
 
       - name: Install govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@latest

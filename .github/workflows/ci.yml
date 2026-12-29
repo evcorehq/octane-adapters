@@ -80,13 +80,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: make test-scripts
 
-      - name: List packages
-        if: ${{ !cancelled() }}
-        run: go list ./...
-
       - name: Run example tests
         if: ${{ !cancelled() }}
-        run: go test -mod=readonly -run '^Example' ./...
+        run: make test-example
 
       # markdownlint-cli runs with npx, at the version that the Makefile pins.
       - name: Lint Markdown
