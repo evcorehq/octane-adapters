@@ -60,6 +60,13 @@ type exchange struct {
 	raw    []byte
 }
 
+// refusal is the answer to the requests of one path.
+type refusal struct {
+	path   string
+	status int
+	body   string
+}
+
 // fakeCitrine stands in for the CitrineOS REST and GraphQL APIs.
 type fakeCitrine struct {
 	graphQL  func(req graphQLRequest) string
@@ -69,8 +76,8 @@ type fakeCitrine struct {
 	// accepted holds the values that a station accepted.
 	accepted map[string]int
 	restBody string
-	// refused is a path that gets the status 400.
-	refused string
+	// refused is a request that gets an answer of its own.
+	refused refusal
 	// failures is the number of new passwords that the CSMS fails to store.
 	failures   int
 	exchanges  []exchange
@@ -89,7 +96,7 @@ func newFake() *fakeCitrine {
 		evses:      map[string]int{},
 		accepted:   map[string]int{},
 		restBody:   "",
-		refused:    "",
+		refused:    refusal{path: "", status: notSet, body: ""},
 		failures:   never,
 		exchanges:  nil,
 		tokens:     notSet,
@@ -127,8 +134,12 @@ func (f *fakeCitrine) ServeHTTP(writer http.ResponseWriter, req *http.Request) {
 	case pathGraphQL:
 		f.serveGraphQL(writer, raw)
 	default:
-		if f.refused != "" && strings.HasSuffix(req.URL.Path, f.refused) {
-			writer.WriteHeader(http.StatusBadRequest)
+		if f.refused.path != "" &&
+			strings.HasSuffix(req.URL.Path, f.refused.path) {
+			writer.WriteHeader(f.refused.status)
+			_, _ = io.WriteString(writer, f.refused.body)
+
+			return
 		}
 
 		if f.restBody == successBody && f.serveOne(writer, req.URL.Path) {
