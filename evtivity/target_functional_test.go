@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -197,19 +198,22 @@ func token(status, kind string) control.IDToken {
 func TestNewInvalid(t *testing.T) {
 	t.Parallel()
 
-	for _, cfg := range []evtivity.Config{
-		{
-			HTTPClient: http.DefaultClient, CommandDone: nil,
-			APIURL: "api:7102", Email: operator, Password: secret,
-		},
-		{
-			HTTPClient: http.DefaultClient, CommandDone: nil,
-			APIURL: "http://api:7102", Email: operator, Password: "",
-		},
+	for name, change := range map[string]func(*evtivity.Config){
+		"URL":         func(cfg *evtivity.Config) { cfg.APIURL = "api:7102" },
+		"Password":    func(cfg *evtivity.Config) { cfg.Password = "" },
+		"HTTPClient":  func(cfg *evtivity.Config) { cfg.HTTPClient = nil },
+		"CommandDone": func(cfg *evtivity.Config) { cfg.CommandDone = nil },
 	} {
+		cfg := evtivity.Config{
+			HTTPClient:  http.DefaultClient,
+			CommandDone: func(string, string, error) {},
+			APIURL:      "http://api:7102", Email: operator, Password: secret,
+		}
+		change(&cfg)
+
 		_, err := evtivity.New(cfg)
 		if !errors.Is(err, evtivity.ErrConfig) {
-			t.Errorf("New(%q) = %v, want ErrConfig", cfg.APIURL, err)
+			t.Errorf(wrongError, name, err, evtivity.ErrConfig)
 		}
 	}
 }
@@ -734,5 +738,50 @@ func TestCSMSUnavailable(t *testing.T) {
 		station(control.Version16, noProfile, nil))
 	if !errors.Is(err, control.ErrCSMSUnavailable) {
 		t.Errorf("error = %v, want ErrCSMSUnavailable", err)
+	}
+}
+
+// The API for the password has no place for the other fields of a variable.
+func TestSendPasswordVariableFields(t *testing.T) {
+	t.Parallel()
+
+	const (
+		//nolint:gosec // a path
+		setPassword = "POST /v1/stations/sta_1/credentials"
+		variable    = `{"setVariableData":[{"attributeValue":"ab",` +
+			`"component":{"name":"SecurityCtrlr"%s},` +
+			`"variable":{"name":"BasicAuthPassword"}%s}]}`
+	)
+
+	for name, test := range map[string]struct {
+		want                 error
+		component, attribute string
+	}{
+		"no type":   {nil, "", ""},
+		"actual":    {nil, "", `,"attributeType":"Actual"`},
+		"target":    {control.ErrNotSupported, "", `,"attributeType":"Target"`},
+		"component": {control.ErrNotSupported, `,"instance":"X"`, ""},
+	} {
+		target, csms := newTarget(t, map[string]answer{
+			listStations: ok(`{"data":[{"id":"sta_1","stationId":"CP01",` +
+				`"ocppProtocol":"ocpp2.0.1","isOnline":true}]}`),
+			setPassword: ok(stored),
+		})
+
+		err := target.SendCommand(t.Context(), stationID, "SetVariables",
+			json.RawMessage(
+				fmt.Sprintf(variable, test.component, test.attribute)))
+		if !errors.Is(err, test.want) {
+			t.Errorf(wrongError, name, err, test.want)
+		}
+
+		if test.want != nil {
+			csms.check(t, listStations)
+
+			continue
+		}
+
+		csms.check(t, listStations, setPassword)
+		csms.checkBody(t, setPassword, `{"password":"ab"}`)
 	}
 }

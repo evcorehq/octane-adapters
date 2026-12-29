@@ -64,6 +64,13 @@ func TestPayRefused(t *testing.T) {
 		"amount": {
 			control.ErrNotSupported, `{"limit":{"maxCost":1e999}}`,
 		},
+		"amount above an integer": {
+			control.ErrNotSupported, `{"limit":{"maxCost":1e300}}`,
+		},
+		"unknown field": {control.ErrNotSupported, `{"evseId":1,"tip":5}`},
+		"limit of the battery": {
+			control.ErrNotSupported, `{"evseId":1,"limit":{"maxSoC":80}}`,
+		},
 	} {
 		target, _ := newTarget(t, map[string]answer{
 			listStations: stations(onboarded, protocol16),
@@ -188,8 +195,8 @@ func TestLimitTransaction(t *testing.T) {
 	}
 }
 
-// A token that is gone can have no limit.
-func TestLimitTransactionWithoutToken(t *testing.T) {
+// A limit needs an amount, and a token that is still there.
+func TestLimitTransactionNotSupported(t *testing.T) {
 	t.Parallel()
 
 	target, csms := newTarget(t, map[string]answer{
@@ -203,13 +210,19 @@ func TestLimitTransactionWithoutToken(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	limit := func(text string) {
+		err := target.LimitTransaction(
+			t.Context(), stationID, json.RawMessage(text))
+		if !errors.Is(err, control.ErrNotSupported) {
+			t.Errorf("%s: error = %v, want ErrNotSupported", text, err)
+		}
+	}
+
+	limit(`{"maxCost":null}`)
+
 	csms.answers[listTokens] = ok(noRows)
 
-	err = target.LimitTransaction(
-		t.Context(), stationID, json.RawMessage(costLimit))
-	if !errors.Is(err, control.ErrNotSupported) {
-		t.Errorf("error = %v, want ErrNotSupported", err)
-	}
+	limit(costLimit)
 }
 
 func TestProvisionAccount(t *testing.T) {
@@ -264,5 +277,24 @@ func TestSetBootNotification(t *testing.T) {
 		}
 
 		csms.check(t, calls...)
+	}
+}
+
+// EVtivity must be able to read the address of the code.
+func TestScanFaultyQRCodeAddress(t *testing.T) {
+	t.Parallel()
+
+	target, csms := newTarget(t, map[string]answer{
+		checkCode: ok(`{"valid":false}`),
+	})
+
+	err := target.ScanQRCode(
+		t.Context(), "CP 01", scan(control.QRCodeFaultWrongTOTP))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(csms.bodies[checkCode], "/qr/CP%2001/1/") {
+		t.Errorf("code = %s, want an escaped station", csms.bodies[checkCode])
 	}
 }

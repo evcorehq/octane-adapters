@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"time"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 // commandWait is how long SendCommand waits for an early refusal. EVtivity
@@ -21,6 +21,12 @@ const commandWait = 2 * time.Second
 const (
 	keyPassword        = "AuthorizationKey"
 	keySecurityProfile = "SecurityProfile"
+)
+
+// The number of variables in a SetVariables for the password, and its place.
+const (
+	oneVariable = 1
+	first       = 0
 )
 
 // apiRequest is a request of the REST API that makes EVtivity send a command.
@@ -165,43 +171,56 @@ func keyRequest(
 	}
 }
 
+// setVariables is a SetVariables of OCPP 2.x with what the API for the password
+// can say.
+type setVariables struct {
+	Data []setVariable `json:"setVariableData"`
+}
+
+type setVariable struct {
+	Component named  `json:"component"`
+	Variable  named  `json:"variable"`
+	Value     string `json:"attributeValue"`
+	Attribute string `json:"attributeType"`
+}
+
+type named struct {
+	Name string `json:"name"`
+}
+
 // variableRequest returns the request for the password variable of OCPP 2.x,
 // or one without a path. A request with more variables stays a command.
 func variableRequest(
 	row station,
 	payload json.RawMessage,
 ) (apiRequest, error) {
-	type name struct {
-		Name string `json:"name"`
-	}
-
-	type variable struct {
-		Component name   `json:"component"`
-		Variable  name   `json:"variable"`
-		Value     string `json:"attributeValue"`
-	}
-
-	var change struct {
-		Data []variable `json:"setVariableData"`
-	}
+	var change setVariables
 
 	err := decode(payload, &change)
 	if err != nil {
 		return apiRequest{}, err
 	}
 
-	for _, first := range change.Data {
-		password := variable{
-			Component: name{Name: "SecurityCtrlr"},
-			Variable:  name{Name: "BasicAuthPassword"}, Value: first.Value,
-		}
-
-		if slices.Equal(change.Data, []variable{password}) {
-			return passwordRequest(row, first.Value), nil
-		}
+	if len(change.Data) != oneVariable ||
+		change.Data[first].Component.Name != "SecurityCtrlr" ||
+		change.Data[first].Variable.Name != "BasicAuthPassword" {
+		return apiRequest{body: nil, method: "", path: ""}, nil
 	}
 
-	return apiRequest{body: nil, method: "", path: ""}, nil
+	err = csms.DecodeKnown(payload, &change)
+	if err != nil {
+		return apiRequest{}, fmt.Errorf("password variable: %w", err)
+	}
+
+	password := change.Data[first]
+
+	// Without a type, the attribute is Actual (OCPP 2.x, SetVariableDataType).
+	if password.Attribute != "" && password.Attribute != "Actual" {
+		return apiRequest{}, fmt.Errorf("%w: the attribute %s of the password",
+			control.ErrNotSupported, password.Attribute)
+	}
+
+	return passwordRequest(row, password.Value), nil
 }
 
 func passwordRequest(row station, password string) apiRequest {

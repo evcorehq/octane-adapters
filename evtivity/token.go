@@ -136,8 +136,11 @@ const maxSessions = 100
 // centsPerUnit is how many cents a unit of the currency has.
 const centsPerUnit = 100
 
+// maxCents is the largest amount: a float64 has each integer up to it.
+const maxCents = 1 << 53
+
 // cents returns an amount in the currency in cents, or nil without one.
-func cents(amount json.Number) (*int, error) {
+func cents(amount json.Number) (*int64, error) {
 	if amount == "" {
 		return nil, nil //nolint:nilnil // null is the value of the API
 	}
@@ -148,9 +151,15 @@ func cents(amount json.Number) (*int, error) {
 			control.ErrNotSupported, amount, err)
 	}
 
-	rounded := int(math.Round(value * centsPerUnit))
+	rounded := math.Round(value * centsPerUnit)
+	if math.Abs(rounded) > maxCents {
+		return nil, fmt.Errorf("%w: the amount %s is too large",
+			control.ErrNotSupported, amount)
+	}
 
-	return &rounded, nil
+	whole := int64(rounded)
+
+	return &whole, nil
 }
 
 // updateTokens gives the tokens the fields and the driver.

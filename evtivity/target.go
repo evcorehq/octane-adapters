@@ -57,8 +57,9 @@ func New(cfg Config) (*Target, error) {
 			ErrConfig, cfg.APIURL)
 	}
 
-	if cfg.Email == "" || cfg.Password == "" {
-		return nil, fmt.Errorf("%w: Email and Password are required", ErrConfig)
+	if cfg.HTTPClient == nil || cfg.CommandDone == nil ||
+		cfg.Email == "" || cfg.Password == "" {
+		return nil, fmt.Errorf("%w: a field has no value", ErrConfig)
 	}
 
 	cfg.APIURL = strings.TrimSuffix(cfg.APIURL, "/")

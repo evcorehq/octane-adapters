@@ -102,11 +102,13 @@ func signRequests(
 	logger *slog.Logger,
 ) error {
 	certFile := getenv("EVTIVITY_CA_CERT_FILE")
-	if certFile == "" {
+	keyFile := getenv("EVTIVITY_CA_KEY_FILE")
+
+	if certFile == "" && keyFile == "" {
 		return nil
 	}
 
-	ca, err := tls.LoadX509KeyPair(certFile, getenv("EVTIVITY_CA_KEY_FILE"))
+	ca, err := tls.LoadX509KeyPair(certFile, keyFile)
 	if err != nil {
 		return fmt.Errorf("read the CA: %w", err)
 	}

@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 // The one connector of an EVSE that the adapter makes.
@@ -47,9 +49,9 @@ func (t *Target) Pay(
 ) error {
 	var paid payment
 
-	err := decode(data, &paid)
+	err := csms.DecodeKnown(data, &paid)
 	if err != nil {
-		return err
+		return fmt.Errorf("payment: %w", err)
 	}
 
 	return t.report(ctx, stationID, paid)
@@ -81,7 +83,7 @@ func (t *Target) scanFaulty(
 	stationID string,
 	code control.QRCode,
 ) error {
-	station := stationID + "/"
+	station := url.PathEscape(stationID) + "/"
 	if code.Fault == control.QRCodeFaultNoStation {
 		station = ""
 	}
@@ -198,8 +200,8 @@ func (t *Target) LimitTransaction(
 		return err
 	}
 
-	cost, hasCost := limits["maxCost"]
-	if !hasCost || len(limits) != oneLimit {
+	cost := limits["maxCost"]
+	if cost == "" || len(limits) != oneLimit {
 		return fmt.Errorf("%w: EVtivity limits only the cost of the "+
 			"transaction of a token", control.ErrNotSupported)
 	}
