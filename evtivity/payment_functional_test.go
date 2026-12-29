@@ -167,7 +167,7 @@ func TestLimitTransaction(t *testing.T) {
 	}
 
 	err := target.ProvisionIDToken(
-		t.Context(), idToken, token(statusAccepted, "ISO14443"))
+		t.Context(), idToken, token(statusAccepted, kindISO14443))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,6 +181,34 @@ func TestLimitTransaction(t *testing.T) {
 	if !strings.Contains(
 		csms.bodies[patchToken], `"prepaidBalanceCents":1000`) {
 		t.Errorf("token = %s, want 1000 cents", csms.bodies[patchToken])
+	}
+
+	if csms.bodies[patchToken2] != "" {
+		t.Errorf("token of another type = %s", csms.bodies[patchToken2])
+	}
+}
+
+// A token that is gone can have no limit.
+func TestLimitTransactionWithoutToken(t *testing.T) {
+	t.Parallel()
+
+	target, csms := newTarget(t, map[string]answer{
+		listTokens: ok(storedRows), listDrivers: ok(oneDriver),
+		patchToken: ok(stored),
+	})
+
+	err := target.ProvisionIDToken(
+		t.Context(), idToken, token(statusAccepted, kindISO14443))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	csms.answers[listTokens] = ok(noRows)
+
+	err = target.LimitTransaction(
+		t.Context(), stationID, json.RawMessage(costLimit))
+	if !errors.Is(err, control.ErrNotSupported) {
+		t.Errorf("error = %v, want ErrNotSupported", err)
 	}
 }
 
@@ -197,7 +225,7 @@ func TestProvisionAccount(t *testing.T) {
 			patchToken: ok(stored),
 		})
 
-		card := token(statusAccepted, "ISO14443")
+		card := token(statusAccepted, kindISO14443)
 		card.Account = json.RawMessage(account)
 
 		err := target.ProvisionIDToken(t.Context(), idToken, card)

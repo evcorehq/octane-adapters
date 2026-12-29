@@ -23,19 +23,20 @@ import (
 )
 
 const (
-	operator   = "operator@example.com"
-	secret     = "operator-password"
-	stationID  = "CP01"
-	idToken    = "AABBCC"
-	reset      = "Reset"
-	softReset  = `{"type":"Soft"}`
-	noProfile  = 0
-	none       = 0
-	downgrade  = "SECURITY_PROFILE_DOWNGRADE"
-	onboarded  = "accepted"
-	protocol16 = "ocpp1.6"
-	basicAuth  = 1
-	expired    = "2020-01-01T00:00:00Z"
+	operator     = "operator@example.com"
+	secret       = "operator-password"
+	stationID    = "CP01"
+	idToken      = "AABBCC"
+	kindISO14443 = "ISO14443"
+	reset        = "Reset"
+	softReset    = `{"type":"Soft"}`
+	noProfile    = 0
+	none         = 0
+	downgrade    = "SECURITY_PROFILE_DOWNGRADE"
+	onboarded    = "accepted"
+	protocol16   = "ocpp1.6"
+	basicAuth    = 1
+	expired      = "2020-01-01T00:00:00Z"
 
 	statusAccepted = "Accepted"
 	statusInvalid  = "Invalid"
@@ -106,7 +107,11 @@ func (f *fakeCSMS) ServeHTTP(writer http.ResponseWriter, req *http.Request) {
 	f.calls = append(f.calls, request)
 	f.bodies[request] = string(body)
 
-	reply, known := f.answers[request]
+	reply, known := f.answers[request+"?page="+req.URL.Query().Get("page")]
+	if !known {
+		reply, known = f.answers[request]
+	}
+
 	if !known {
 		reply = refusal(http.StatusNotImplemented, "UNEXPECTED")
 	}
@@ -336,7 +341,7 @@ func TestProvisionIDToken(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dated := token("Expired", "ISO14443")
+	dated := token("Expired", kindISO14443)
 	dated.ExpiryDate = &expiry
 
 	for name, test := range map[string]struct {
@@ -362,7 +367,7 @@ func TestProvisionIDToken(t *testing.T) {
 			[]string{listDrivers, patchToken},
 		},
 		"invalid": {
-			token(statusInvalid, "ISO14443"), storedRows, "",
+			token(statusInvalid, kindISO14443), storedRows, "",
 			[]string{deleteToken},
 		},
 	} {
@@ -563,7 +568,9 @@ func TestSendCommandSecondPage(t *testing.T) {
 	t.Parallel()
 
 	target, csms := newTarget(t, map[string]answer{
-		listStations: ok(`{"total":2,"data":[{"id":"sta_1",` +
+		listStations + "?page=1": ok(`{"total":2,"data":[{"id":"sta_0",` +
+			`"stationId":"CP011","ocppProtocol":"ocpp1.6"}]}`),
+		listStations + "?page=2": ok(`{"total":2,"data":[{"id":"sta_1",` +
 			`"stationId":"CP01","ocppProtocol":"ocpp1.6"}]}`),
 		reset16: ok(stored),
 	})

@@ -44,7 +44,7 @@ type Target struct {
 	mu    sync.Mutex
 	token string
 	// last is the id token that was provisioned last.
-	last string
+	last lastToken
 }
 
 var _ control.Target = (*Target)(nil)
@@ -65,7 +65,8 @@ func New(cfg Config) (*Target, error) {
 
 	return &Target{
 		Unsupported: control.Unsupported{}, cfg: cfg,
-		mu: sync.Mutex{}, token: "", last: "",
+		mu: sync.Mutex{}, token: "",
+		last: lastToken{text: "", kind: ""},
 	}, nil
 }
 

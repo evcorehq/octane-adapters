@@ -616,6 +616,12 @@ func commandCases() []commandCase {
 				"sendEmptyListWhenFull":true}`,
 		},
 		{
+			localList, `{"listVersion":2,"updateType":"Full",
+				"localAuthorizationList":[]}`,
+			`{"listVersion":2,"updateType":"Full",
+				"sendEmptyListWhenFull":true}`,
+		},
+		{
 			localList, `{"listVersion":3,"updateType":"Differential",
 				"localAuthorizationList":[{"idTag":"A"},
 				{"idTag":"B","idTagInfo":{"status":"Accepted"}}]}`,

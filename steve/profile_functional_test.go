@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/evcorehq/octaneadapters/control"
 )
@@ -231,6 +232,7 @@ func TestTarget_SendCommand_DateInThePast(t *testing.T) {
 	const old = "2020-01-01T00:00:00Z"
 
 	fake, target := registered(t)
+	before := time.Now()
 
 	err := target.SendCommand(t.Context(), stationID, "UpdateFirmware",
 		json.RawMessage(`{"location":"ftp://a","retrieveDate":"`+old+`"}`))
@@ -238,8 +240,10 @@ func TestTarget_SendCommand_DateInThePast(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	date := fmt.Sprint(fake.commands["UpdateFirmware"]["retrieveDateTime"])
-	if date <= old {
-		t.Errorf("retrieveDateTime = %s", date)
+	text := fmt.Sprint(fake.commands["UpdateFirmware"]["retrieveDateTime"])
+
+	date, err := time.Parse(time.RFC3339, text)
+	if err != nil || !date.After(before) {
+		t.Errorf("retrieveDateTime = %s, want a time after %s", text, before)
 	}
 }

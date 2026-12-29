@@ -66,6 +66,8 @@ with the section names of Conventional Changelog. The project follows
   the adapter for Codetics OCPP reports it. Only for a command does it mean that
   the station did not accept it.
 - The adapter for Eveys stores a new password when the station has accepted it.
+- The adapter for SteVe asks for an empty local list when the list of the request
+  has no entries.
 - The adapter for CitrineOS does the same in OCPP 1.6, and adds the connector of
   a station with a security profile.
 - An accepted id token can have several transactions at the same time, so that

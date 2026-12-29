@@ -74,12 +74,20 @@ func (t *Target) ProvisionIDToken(
 		}
 	}
 
+	err = t.updateTokens(ctx, rows, fields)
+	if err != nil {
+		return err
+	}
+
 	t.mu.Lock()
-	t.last = idToken
+	t.last = lastToken{text: idToken, kind: token.Type}
 	t.mu.Unlock()
 
-	return t.updateTokens(ctx, rows, fields)
+	return nil
 }
+
+// lastToken is an id token with its type.
+type lastToken struct{ text, kind string }
 
 // account is what EVtivity can keep about the driver of a token.
 type account struct {

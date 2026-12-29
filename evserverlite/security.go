@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/evcorehq/octaneadapters/control"
@@ -17,9 +18,9 @@ import (
 const (
 	profileKey   = "SecurityProfile"
 	passwordKey  = "AuthorizationKey"
-	priorityName = "NetworkConfigurationPriority"
+	priorityName = "OCPPCommCtrlr.NetworkConfigurationPriority"
 
-	passwordVariable = "BasicAuthPassword"
+	passwordVariable = "SecurityCtrlr.BasicAuthPassword"
 
 	centralRoot = "CentralSystemRootCertificate"
 	csmsRoot    = "CSMSRootCertificate"
@@ -72,10 +73,12 @@ type setVariables struct {
 }
 
 type variableData struct {
-	Variable variable `json:"variable"`
+	Component named `json:"component"`
+	Variable  named `json:"variable"`
 }
 
-type variable struct {
+// named is a component or a variable.
+type named struct {
 	Name string `json:"name"`
 }
 
@@ -192,14 +195,12 @@ func (t *Target) revokePassword(ctx context.Context, path string) error {
 		var events stationEvents
 
 		err := t.send(ctx, http.MethodGet,
-			path+"/events?type=SECURITY&limit=1", nil, &events)
+			path+"/events?type=SECURITY&limit=20", nil, &events)
 		if err != nil {
 			return err
 		}
 
-		for _, event := range events.Items {
-			status = event.Status
-		}
+		status = events.rotation()
 	}
 
 	if status != rotationDone {
@@ -212,13 +213,26 @@ func (t *Target) revokePassword(ctx context.Context, path string) error {
 
 // The events of a station that gets a new password.
 const (
-	rotationWaits = "PasswordRotationRequested"
-	rotationDone  = "PasswordRotationAccepted"
+	rotation      = "PasswordRotation"
+	rotationWaits = rotation + "Requested"
+	rotationDone  = rotation + "Accepted"
 )
 
-// stationEvents are the last events of a station.
+// stationEvents are the last events of a station, the newest one first.
 type stationEvents struct {
 	Items []stationEvent `json:"items"`
+}
+
+// rotation returns the newest state of the new password. The station can report
+// security events of its own meanwhile.
+func (e stationEvents) rotation() string {
+	for _, event := range e.Items {
+		if strings.HasPrefix(event.Status, rotation) {
+			return event.Status
+		}
+	}
+
+	return rotationWaits
 }
 
 type stationEvent struct {
@@ -269,8 +283,8 @@ func (t *Target) sentByServer(stationID string, cmd command) bool {
 	return onlyVariable(cmd.Payload) == priorityName
 }
 
-// onlyVariable returns the name of the variable that a SetVariables sets, or ""
-// when it sets none or more than one.
+// onlyVariable returns the names of the component and the variable that a
+// SetVariables sets, or "" when it sets none or more than one.
 func onlyVariable(payload json.RawMessage) string {
 	var request setVariables
 
@@ -279,7 +293,9 @@ func onlyVariable(payload json.RawMessage) string {
 		return ""
 	}
 
-	return request.Data[firstItem].Variable.Name
+	data := request.Data[firstItem]
+
+	return data.Component.Name + "." + data.Variable.Name
 }
 
 // installCertificate installs the certificate at the station. The server takes

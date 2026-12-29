@@ -481,7 +481,7 @@ func TestTarget_SendCommand_Password(t *testing.T) {
 
 		err := target.SendCommand(t.Context(), stationID,
 			"ChangeConfiguration", json.RawMessage(
-				`{"key":"AuthorizationKey","value":"6162"}`))
+				`{"key":"authorizationkey","value":"6162"}`))
 		checkError(t, status, err, nil)
 
 		if len(got) != want {

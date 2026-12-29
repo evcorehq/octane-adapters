@@ -379,6 +379,9 @@ func decodePassword(members map[string]any) error {
 	return nil
 }
 
+// noEntries is the length of an empty list.
+const noEntries = 0
+
 // localList is the payload of SendLocalList.
 type localList struct {
 	UpdateType  string           `json:"updateType"`
@@ -405,7 +408,7 @@ func localListBody(payload json.RawMessage) (map[string]any, error) {
 	if list.UpdateType == "Full" {
 		return map[string]any{
 			"listVersion": list.ListVersion, "updateType": list.UpdateType,
-			"sendEmptyListWhenFull": list.Entries == nil,
+			"sendEmptyListWhenFull": len(list.Entries) == noEntries,
 		}, nil
 	}
 

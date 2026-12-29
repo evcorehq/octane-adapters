@@ -159,8 +159,8 @@ func TestTarget_SendCommand_Password(t *testing.T) {
 		ok := reply{body: noFields, status: http.StatusOK}
 		fake := newServer(map[string]reply{
 			newSecret: ok, revoke: ok, events: {
-				body: `{"items":[{"status":"PasswordRotation` +
-					status + `"}]}`,
+				body: `{"items":[{"status":"Received"},` +
+					`{"status":"PasswordRotation` + status + `"}]}`,
 				status: http.StatusOK,
 			},
 		})

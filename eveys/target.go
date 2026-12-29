@@ -226,9 +226,12 @@ func (t *Target) command(
 		return nil
 	}
 
+	// The names of keys are the same in upper and lower case.
+	key, isKey := body["key"].(string)
 	password, isText := body["value"].(string)
-	if err == nil && isText && status == accepted &&
-		body["key"] == passwordKey {
+
+	if err == nil && isKey && isText && status == accepted &&
+		strings.EqualFold(key, passwordKey) {
 		return t.setPassword(ctx, stationID, password)
 	}
 

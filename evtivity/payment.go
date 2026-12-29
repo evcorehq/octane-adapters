@@ -208,14 +208,19 @@ func (t *Target) LimitTransaction(
 	last := t.last
 	t.mu.Unlock()
 
-	if last == "" {
+	if last.text == "" {
 		return fmt.Errorf("%w: a limit without a token",
 			control.ErrNotSupported)
 	}
 
-	rows, err := t.findTokens(ctx, last, "")
+	rows, err := t.findTokens(ctx, last.text, last.kind)
 	if err != nil {
 		return err
+	}
+
+	if rows == nil {
+		return fmt.Errorf("%w: the token %s does not exist any more",
+			control.ErrNotSupported, last.text)
 	}
 
 	balance, err := cents(cost)
