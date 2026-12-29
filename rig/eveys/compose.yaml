@@ -1,0 +1,126 @@
+# The gateway of Eveys with its control adapter, for Octane.
+#
+# Eveys publishes no image, so Docker builds the gateway here from a pinned
+# commit. Nothing of it is copied into this repository or changed. It is under
+# the Apache License 2.0.
+#
+# Test credentials only. Never put real credentials in this file.
+#
+# Ports on the host:
+#   8080  REST API of the gateway (the control adapter calls it)
+#   9000  OCPP-J WebSocket for OCPP 1.6, security profiles 0 and 1
+#   8100  control adapter (Octane control contract, version 1)
+#
+# The control adapter is the backend of the gateway too, on port 8101 of the
+# network of Docker. The gateway asks it about each station and id token.
+#
+# The archive of the gateway, ClickHouse, is not here. No story reads it.
+#
+# `rig/run.sh eveys` starts it and runs stories.
+
+name: rig-eveys
+
+x-gateway: &gateway
+  build:
+    context: https://github.com/eveys-mobility/OCPP.git#c90d8364d462b5615d3333d5874d74c5b2435df3
+    dockerfile: deploy/Dockerfile
+  environment:
+    EVEYS_OCPP_DB_URL: postgresql+asyncpg://eveys:eveys@postgres:5432/eveys_ocpp
+    EVEYS_OCPP_REDIS_URL: redis://redis:6379/0
+    EVEYS_OCPP_KAFKA_BROKERS: kafka:9092
+    EVEYS_OCPP_REST_INBOUND_TOKENS: rig-only-rest-token
+    EVEYS_OCPP_BACKEND_BASE_URL: http://control-adapter:8101/api/eveys
+    EVEYS_OCPP_BACKEND_TOKEN: rig-only-backend-token
+    # A station that the adapter registers needs no operator.
+    EVEYS_OCPP_AUTO_AUTHORIZE_BACKEND_DEVICES: "true"
+    # An id token has its new answer at once, not after 30 seconds.
+    EVEYS_OCPP_BACKEND_AUTHORIZE_CACHE_ENABLED: "false"
+    # No ChangeConfiguration requests after each boot.
+    EVEYS_OCPP_OCPP_CFG_POST_BOOT_PUSH_ENABLED: "false"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: eveys
+      POSTGRES_PASSWORD: eveys
+      POSTGRES_DB: eveys_ocpp
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U eveys -d eveys_ocpp"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:3.9.0
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list
+      interval: 5s
+      timeout: 20s
+      retries: 20
+
+  # Makes the tables.
+  migrate:
+    <<: *gateway
+    command: ["-m", "alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  eveys:
+    <<: *gateway
+    ports:
+      - "8080:8080"
+      - "9000:9000"
+    depends_on:
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python3.13
+        - -c
+        - import urllib.request as r; r.urlopen("http://127.0.0.1:8080/api/v1/ready")
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  control-adapter:
+    build:
+      context: ../..
+      args:
+        ADAPTER: eveys-adapter
+    environment:
+      EVEYS_URL: http://eveys:8080
+      EVEYS_TOKEN: rig-only-rest-token
+      EVEYS_BACKEND_TOKEN: rig-only-backend-token
+    ports:
+      - "8100:8100"
+    depends_on:
+      eveys:
+        condition: service_healthy

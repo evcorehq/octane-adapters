@@ -84,6 +84,7 @@ jobs:
         adapter:
           - citrineos-adapter
           - codetics-adapter
+          - eveys-adapter
           - evserverlite-adapter
           - evtivity-adapter
           - lab
