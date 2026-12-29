@@ -69,6 +69,7 @@ const (
 	oneSignIn      = 1
 	secondSignIn   = 2
 	oneResult      = 1
+	manySteps      = 20
 	waitForCommand = 10 * time.Second
 
 	wrongError = "%s: %v, want %v"
@@ -112,6 +113,8 @@ type fakeCSMS struct {
 	hold     chan struct{}
 	signIns  int
 	signedIn bool
+	// expiring ends the session at the next form.
+	expiring bool
 	status   int
 	mu       sync.Mutex
 }
@@ -121,6 +124,10 @@ func (f *fakeCSMS) ServeHTTP(writer http.ResponseWriter, req *http.Request) {
 	defer f.mu.Unlock()
 
 	path := req.URL.Path
+
+	if f.expiring && f.signedIn && req.Method == http.MethodPost {
+		f.expiring, f.signedIn = false, false
+	}
 
 	switch {
 	case strings.HasPrefix(path, "/API/"):
@@ -267,7 +274,8 @@ func start(t *testing.T) (*fakeCSMS, dallmann.Config) {
 
 	fake := &fakeCSMS{
 		rows: map[string]url.Values{}, commands: nil, answer: "", hold: nil,
-		signIns: none, signedIn: false, status: none, mu: sync.Mutex{},
+		signIns: none, signedIn: false, expiring: false, status: none,
+		mu: sync.Mutex{},
 	}
 
 	server := httptest.NewServer(fake)
@@ -386,6 +394,7 @@ func TestTarget_RegisterStation_NotSupported(t *testing.T) {
 		"no hexadecimal form": {stationID, station(profile1, &notHex)},
 		"long password":       {stationID, station(profile1, &long)},
 		"slash":               {"CP/01", station(none, nil)},
+		"new row":             {newRow, station(none, nil)},
 	} {
 		fake, cfg := start(t)
 
@@ -431,6 +440,91 @@ func TestTarget_SignIn(t *testing.T) {
 	if !errors.Is(err, control.ErrCSMSRefused) ||
 		!strings.Contains(err.Error(), "Invalid login") {
 		t.Errorf(wrongError, "wrong password", err, control.ErrCSMSRefused)
+	}
+}
+
+// The session can end after the page of a form, and before the form.
+func TestTarget_SignIn_BeforeForm(t *testing.T) {
+	t.Parallel()
+
+	fake, target := registered(t)
+	fake.expiring = true
+
+	err := target.ProvisionIDToken(
+		t.Context(), oneTag, idToken(accepted, nil))
+	if err != nil || fake.signIns != secondSignIn ||
+		fake.rows[tagsPage+oneTag] == nil {
+		t.Errorf("store: %v, %d sign-ins, rows %v",
+			err, fake.signIns, fake.rows)
+	}
+
+	fake.expiring = true
+
+	err = target.ProvisionIDToken(t.Context(), oneTag, idToken(invalid, nil))
+	if err != nil || fake.rows[tagsPage+oneTag] != nil {
+		t.Errorf("remove: %v, rows %v", err, fake.rows)
+	}
+}
+
+// All steps share one session of the web pages.
+func TestTarget_Concurrent(t *testing.T) {
+	t.Parallel()
+
+	fake, cfg := start(t)
+	target := newTarget(t, cfg)
+
+	var steps sync.WaitGroup
+
+	failed := make([]error, manySteps)
+
+	for number := range failed {
+		steps.Go(func() {
+			failed[number] = errors.Join(
+				target.RegisterStation(t.Context(),
+					fmt.Sprintf("CP%d", number), station(none, nil)),
+				target.ProvisionIDToken(t.Context(),
+					fmt.Sprintf("TAG%d", number), idToken(accepted, nil)))
+		})
+	}
+
+	steps.Wait()
+
+	err := errors.Join(failed...)
+	if err != nil || len(fake.rows) != manySteps+manySteps ||
+		fake.signIns != oneSignIn {
+		t.Errorf("%v, %d rows and %d sign-ins, want %d and 1",
+			err, len(fake.rows), fake.signIns, manySteps+manySteps)
+	}
+}
+
+// A redirect of the server API must not take the API key to another host.
+func TestTarget_SendCommand_Redirect(t *testing.T) {
+	t.Parallel()
+
+	other := httptest.NewServer(http.HandlerFunc(
+		func(_ http.ResponseWriter, req *http.Request) {
+			t.Errorf("the other host got the key %q",
+				req.Header.Get("X-Api-Key"))
+		}))
+	t.Cleanup(other.Close)
+
+	server := httptest.NewServer(
+		http.RedirectHandler(other.URL, http.StatusTemporaryRedirect))
+	t.Cleanup(server.Close)
+
+	_, cfg := start(t)
+	cfg.ServerURL = server.URL
+	target := newTarget(t, cfg)
+
+	err := target.RegisterStation(t.Context(), stationID, station(none, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = target.SendCommand(t.Context(), stationID, resetAction,
+		json.RawMessage(softReset))
+	if !errors.Is(err, control.ErrCSMSRefused) {
+		t.Errorf(wrongError, "redirect", err, control.ErrCSMSRefused)
 	}
 }
 
@@ -518,6 +612,7 @@ func TestTarget_ProvisionIDToken_Errors(t *testing.T) {
 	}{
 		"account": {control.ErrNotSupported, oneTag, account},
 		"slash":   {control.ErrNotSupported, "A/B", idToken(accepted, nil)},
+		"new row": {control.ErrNotSupported, newRow, idToken(accepted, nil)},
 		"status": {
 			control.ErrNotSupported, oneTag, idToken("NoCredit", nil),
 		},

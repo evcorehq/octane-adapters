@@ -45,8 +45,11 @@ type Target struct {
 	// Unsupported answers for each operation without a method below.
 	control.Unsupported
 
-	// browser keeps the session of the web pages, and follows no redirect.
+	// browser keeps the session of the web pages, and api calls the server
+	// API. Both follow no redirect: net/http would send the API key to the
+	// other host too.
 	browser *http.Client
+	api     *http.Client
 	cfg     Config
 	// mu keeps one step at a time on the web pages, because they share a
 	// session.
@@ -70,15 +73,17 @@ func New(cfg Config) (*Target, error) {
 		return nil, fmt.Errorf("dallmann: cookie jar: %w", err)
 	}
 
-	browser := *cfg.HTTPClient
-	browser.Jar = jar
-	browser.CheckRedirect = func(*http.Request, []*http.Request) error {
+	api := *cfg.HTTPClient
+	api.CheckRedirect = func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}
 
+	browser := api
+	browser.Jar = jar
+
 	return &Target{
-		Unsupported: control.Unsupported{}, browser: &browser, cfg: cfg,
-		mu: sync.Mutex{},
+		Unsupported: control.Unsupported{}, browser: &browser, api: &api,
+		cfg: cfg, mu: sync.Mutex{},
 	}, nil
 }
 
@@ -128,7 +133,9 @@ func (t *Target) RegisterStation(
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	err = t.store(ctx, stationForm(), stationID, fields)
+	err = again(func() error {
+		return t.store(ctx, stationForm(), stationID, fields)
+	})
 	if err != nil {
 		return fmt.Errorf("store the station: %w", err)
 	}
@@ -142,9 +149,9 @@ func stationFields(
 	stationID string,
 	station control.Station,
 ) (url.Values, error) {
-	if strings.Contains(stationID, slash) {
-		return nil, fmt.Errorf("%w: OCPP.Core takes no station id with a slash",
-			control.ErrNotSupported)
+	err := checkRow(stationID)
+	if err != nil {
+		return nil, err
 	}
 
 	if station.SerialNumber != "" || station.OrganizationName != "" {

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/evcorehq/octaneadapters/control"
@@ -42,12 +41,13 @@ func (t *Target) ProvisionIDToken(
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	if token.Status == statusInvalid {
-		err = t.remove(ctx, tagForm(), idToken, fields)
-	} else {
-		err = t.store(ctx, tagForm(), idToken, fields)
-	}
+	err = again(func() error {
+		if token.Status == statusInvalid {
+			return t.remove(ctx, tagForm(), idToken, fields)
+		}
 
+		return t.store(ctx, tagForm(), idToken, fields)
+	})
 	if err != nil {
 		return fmt.Errorf("store the tag: %w", err)
 	}
@@ -61,14 +61,14 @@ func tagFields(
 	token control.IDToken,
 	now time.Time,
 ) (url.Values, error) {
-	switch {
-	case token.Account != nil:
+	if token.Account != nil {
 		return nil, fmt.Errorf("%w: OCPP.Core has no accounts",
 			control.ErrNotSupported)
-	case strings.Contains(idToken, slash):
-		return nil, fmt.Errorf("%w: OCPP.Core takes no tag with a slash",
-			control.ErrNotSupported)
-	default:
+	}
+
+	err := checkRow(idToken)
+	if err != nil {
+		return nil, err
 	}
 
 	switch token.Status {
