@@ -51,11 +51,14 @@ with the section names of Conventional Changelog. The project follows
 - The adapter for EVtivity signs the certificate requests of stations, with the
   CA in `EVTIVITY_CA_CERT_FILE` and `EVTIVITY_CA_KEY_FILE`.
 - The lab answers as a contract certificate pool at `/pool`, for Codetics OCPP
-  and EV Supervision Lite.
+  and EV Supervision Lite. It is the contract certificate provider of EVtivity
+  too.
 
 ### Bug Fixes
 
 - The adapter for Eveys stores a new password when the station has accepted it.
+- The adapter for CitrineOS does the same in OCPP 1.6, and adds the connector of
+  a station with a security profile.
 - An accepted id token can have several transactions at the same time, so that
   one that a story left open does not block the next story.
 - The adapter for EVtivity waits until EVtivity notices that a station

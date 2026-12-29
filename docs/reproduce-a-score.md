@@ -90,13 +90,17 @@ ones that change a result:
   the rig, gets contract certificates from the lab, and allows bidirectional
   charging.
 - **EVtivity**: two OCPP servers share a database, because one server takes one
-  certificate. The adapter is the operator who signs certificate requests.
+  certificate. The adapter is the operator who signs certificate requests. The
+  lab is the provider of contract certificates: EVtivity can issue them itself,
+  but then it checks the signature of the EV, and the stories send none.
   EVtivity takes a client certificate only when it issued it, so the station
   asks for its first one before the stories
   ([setup.sh](../rig/evtivity/setup.sh)).
 - **CitrineOS**: two more WebSocket servers have the ECDSA certificate. The lab
   is the provider of contract certificates in place of Hubject, which needs an
-  account.
+  account. For a station with a security profile, the adapter adds the EVSE and
+  the connector, because CitrineOS adds none for a station that it knows. It
+  stores a new password after the station has accepted it.
 - **EV Supervision Lite**: stations without a password are allowed, for
   security profile 0. The server makes the password of a station itself, and
   the adapter gives it to Octane (ADR 0047 of Octane).
