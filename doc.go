@@ -16,7 +16,8 @@
 //   - [github.com/evcorehq/octaneadapters/citrineos],
 //     [github.com/evcorehq/octaneadapters/codetics],
 //     [github.com/evcorehq/octaneadapters/dallmann],
-//     [github.com/evcorehq/octaneadapters/evtivity] and
+//     [github.com/evcorehq/octaneadapters/evtivity],
+//     [github.com/evcorehq/octaneadapters/ocppcs] and
 //     [github.com/evcorehq/octaneadapters/steve] are the adapters. Each has a
 //     program in cmd, such as cmd/steve-adapter.
 //   - [github.com/evcorehq/octaneadapters/lab] plays the other parties that

@@ -87,6 +87,7 @@ jobs:
           - dallmann-adapter
           - evtivity-adapter
           - lab
+          - ocppcs-adapter
           - steve-adapter
     env:
       IMAGE: ghcr.io/evcorehq/octane-adapters/${{ matrix.adapter }}
