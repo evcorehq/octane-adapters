@@ -10,7 +10,10 @@ on:
       - "cmd/**"
       - "codetics/**"
       - "control/**"
+      - "dallmann/**"
       - "evtivity/**"
+      - "ocppcs/**"
+      - "opencpo/**"
       - "savekar/**"
       - "steve/**"
       - "go.mod"
@@ -36,7 +39,10 @@ jobs:
       matrix:
         csms:
           - codetics
+          - dallmann
           - evtivity
+          - ocppcs
+          - opencpo
           - savekar
           - steve
     steps:

@@ -14,6 +14,17 @@ with the section names of Conventional Changelog. The project follows
   OCPP 1.6: the package `savekar`, the program `cmd/savekar-adapter` and
   `rig/savekar`. It sets up stations and id tokens, and sends the seven commands
   that the CSMS has an API for.
+- An adapter for [OpenCPO Core](https://github.com/opencpo/opencpo-core), for
+  OCPP 1.6: the package `opencpo`, the program `cmd/opencpo-adapter` and
+  `rig/opencpo`. It sets up stations and id tokens, and sends each command.
+- An adapter for [OCPP CS](https://github.com/apostoldevel/ocpp-cs), for OCPP 1.6
+  and 2.0.1: the package `ocppcs`, the program `cmd/ocppcs-adapter` and
+  `rig/ocppcs`. It sends each command that OCPP CS knows. OCPP CS accepts every
+  station and every id token, so stories that need another answer are skipped.
+- An adapter for [OCPP.Core](https://github.com/dallmann-consulting/OCPP.Core)
+  1.10.0, for OCPP 1.6, 2.0.1 and 2.1: the package `dallmann`, the program
+  `cmd/dallmann-adapter` and `rig/dallmann`. It sets up stations and id tokens,
+  and sends the commands that OCPP.Core has an API for.
 
 ### Documentation
 

@@ -48,8 +48,14 @@ every piece can be used alone, by any project.
 | [cmd/citrineos-adapter/](cmd/citrineos-adapter/main.go) | The control adapter program for CitrineOS |
 | [codetics/](codetics/doc.go) | The Codetics OCPP 1.0.0 target, through its public HTTP API |
 | [cmd/codetics-adapter/](cmd/codetics-adapter/main.go) | The control adapter program for Codetics OCPP |
+| [dallmann/](dallmann/doc.go) | The OCPP.Core 1.10.0 target, through its server API and its management pages |
+| [cmd/dallmann-adapter/](cmd/dallmann-adapter/main.go) | The control adapter program for OCPP.Core |
 | [evtivity/](evtivity/doc.go) | The EVtivity CSMS 0.1.56 target, through its public REST API |
 | [cmd/evtivity-adapter/](cmd/evtivity-adapter/main.go) | The control adapter program for EVtivity |
+| [ocppcs/](ocppcs/doc.go) | The OCPP CS target, through its REST API |
+| [cmd/ocppcs-adapter/](cmd/ocppcs-adapter/main.go) | The control adapter program for OCPP CS |
+| [opencpo/](opencpo/doc.go) | The OpenCPO Core target, through its REST API |
+| [cmd/opencpo-adapter/](cmd/opencpo-adapter/main.go) | The control adapter program for OpenCPO Core |
 | [savekar/](savekar/doc.go) | The Savekar EV target, through its REST API |
 | [cmd/savekar-adapter/](cmd/savekar-adapter/main.go) | The control adapter program for Savekar EV |
 | [steve/](steve/doc.go) | The SteVe 3.15.0 target, through its REST API and its web pages |
@@ -95,7 +101,8 @@ docker run --publish 127.0.0.1:8100:8100 \
 
 The images are `citrineos-adapter`, `evtivity-adapter` and `steve-adapter`,
 `codetics-adapter` from v0.2.0 on, and `lab` from v0.3.0 on. The next release
-adds `savekar-adapter`.
+adds `dallmann-adapter`, `ocppcs-adapter`, `opencpo-adapter` and
+`savekar-adapter`.
 
 Each program lists its settings, such as
 [citrineos-adapter](cmd/citrineos-adapter/main.go). When you
@@ -135,6 +142,9 @@ your CSMS.
 | [CitrineOS](https://github.com/citrineos) | v2.1.0 | 1.6, 2.0.1, 2.1 | [citrineos/](citrineos/doc.go) | Alexis Sánchez |
 | [Codetics OCPP](https://github.com/codetics-software/codetics-ocpp-rust) | 1.0.0 | 1.6, 2.0.1, 2.1 | [codetics/](codetics/doc.go) | Alexis Sánchez |
 | [EVtivity](https://github.com/EVtivity/evtivity-csms) | 0.1.56 | 1.6, 2.0.1, 2.1 | [evtivity/](evtivity/doc.go) | Alexis Sánchez |
+| [OCPP CS](https://github.com/apostoldevel/ocpp-cs) | image of 2026-03-15 | 1.6, 2.0.1 | [ocppcs/](ocppcs/doc.go) | Alexis Sánchez |
+| [OCPP.Core](https://github.com/dallmann-consulting/OCPP.Core) | 1.10.0 | 1.6, 2.0.1, 2.1 | [dallmann/](dallmann/doc.go) | Alexis Sánchez |
+| [OpenCPO Core](https://github.com/opencpo/opencpo-core) | commit b2d5ee8 | 1.6 | [opencpo/](opencpo/doc.go) | Alexis Sánchez |
 | [Savekar EV](https://github.com/savekar-ev/OCPP-1.6-Charging-Point-Management-System) | commit e10d6eb | 1.6 | [savekar/](savekar/doc.go) | Alexis Sánchez |
 | [SteVe](https://github.com/steve-community/steve) | 3.15.0 | 1.6 | [steve/](steve/doc.go) | Alexis Sánchez |
 
