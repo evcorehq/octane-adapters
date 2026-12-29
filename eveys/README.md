@@ -28,6 +28,10 @@ gateway must have its address.
 The gateway numbers the reservationId of ReserveNow itself. It sends its own
 number in place of the one of the request. A story reads the number on the wire.
 
+The gateway does not store a new AuthorizationKey that a station accepts. An
+operator sets it again on the credentials path. The adapter does not do that in
+its place, so a story of a password change fails.
+
 The gateway has no API for these steps, so they get
 [github.com/evcorehq/octaneadapters/control.ErrNotSupported]:
 
