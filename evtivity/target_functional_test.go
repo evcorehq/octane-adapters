@@ -60,6 +60,9 @@ const (
 	reset16      = "POST /v1/ocpp/commands/v16/Reset"
 	reset21      = "POST /v1/ocpp/commands/v21/Reset"
 
+	setVariables   = "SetVariables"
+	setVariables21 = "POST /v1/ocpp/commands/v21/SetVariables"
+
 	session    = `{"token":"jwt"}`
 	noRows     = `{"data":[],"total":0}`
 	oneDriver  = `{"data":[{"id":"drv_1","email":"octane@example.com"}]}`
@@ -559,7 +562,7 @@ func TestSendPasswordVariable(t *testing.T) {
 			setPassword: ok(stored), command: ok(stored),
 		})
 
-		err := target.SendCommand(t.Context(), stationID, "SetVariables",
+		err := target.SendCommand(t.Context(), stationID, setVariables,
 			json.RawMessage(`{"setVariableData":[`+variables+`]}`))
 		if err != nil {
 			t.Fatal(err)
@@ -770,7 +773,7 @@ func TestSendPasswordVariableFields(t *testing.T) {
 			setPassword: ok(stored),
 		})
 
-		err := target.SendCommand(t.Context(), stationID, "SetVariables",
+		err := target.SendCommand(t.Context(), stationID, setVariables,
 			json.RawMessage(
 				fmt.Sprintf(variable, test.component, test.attribute)))
 		if !errors.Is(err, test.want) {
@@ -786,4 +789,25 @@ func TestSendPasswordVariableFields(t *testing.T) {
 		csms.check(t, listStations, setPassword)
 		csms.checkBody(t, setPassword, `{"password":"ab"}`)
 	}
+}
+
+// The fields of another variable are a matter for the station.
+func TestSendOtherVariable(t *testing.T) {
+	t.Parallel()
+
+	target, csms := newTarget(t, map[string]answer{
+		listStations: ok(firstStation +
+			`"ocppProtocol":"ocpp2.0.1","isOnline":true}]}`),
+		setVariables21: ok(stored),
+	})
+
+	err := target.SendCommand(t.Context(), stationID, setVariables,
+		json.RawMessage(`{"setVariableData":[{"attributeValue":7,
+			"attributeType":42,"component":{"name":"AlignedDataCtrlr"},
+			"variable":{"name":"Interval"}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	csms.check(t, listStations, setVariables21)
 }

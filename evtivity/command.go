@@ -184,6 +184,17 @@ type setVariable struct {
 	Attribute string `json:"attributeType"`
 }
 
+// variableNames is what a SetVariables of OCPP 2.x changes. It says whether the
+// request is one for the API, before the other fields matter.
+type variableNames struct {
+	Data []variableName `json:"setVariableData"`
+}
+
+type variableName struct {
+	Component named `json:"component"`
+	Variable  named `json:"variable"`
+}
+
 type named struct {
 	Name string `json:"name"`
 }
@@ -194,18 +205,20 @@ func variableRequest(
 	row station,
 	payload json.RawMessage,
 ) (apiRequest, error) {
-	var change setVariables
+	var names variableNames
 
-	err := decode(payload, &change)
+	err := decode(payload, &names)
 	if err != nil {
 		return apiRequest{}, err
 	}
 
-	if len(change.Data) != oneVariable ||
-		change.Data[first].Component.Name != "SecurityCtrlr" ||
-		change.Data[first].Variable.Name != "BasicAuthPassword" {
+	if len(names.Data) != oneVariable ||
+		names.Data[first].Component.Name != "SecurityCtrlr" ||
+		names.Data[first].Variable.Name != "BasicAuthPassword" {
 		return apiRequest{body: nil, method: "", path: ""}, nil
 	}
+
+	var change setVariables
 
 	err = csms.DecodeKnown(payload, &change)
 	if err != nil {
