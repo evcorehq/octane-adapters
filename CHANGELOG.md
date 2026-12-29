@@ -14,6 +14,11 @@ with the section names of Conventional Changelog. The project follows
   accepted. CitrineOS now passes `chargingprofile_resume_powerfailure`, and its
   Octane Score is 794.
 
+### Build System
+
+- `make test-fuzz` fails when a package does not compile. Before, it left out the
+  fuzz targets of that package and passed.
+
 ## [v0.5.0] - 2026-12-29
 
 ### Features
