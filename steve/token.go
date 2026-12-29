@@ -44,7 +44,7 @@ const (
 )
 
 // matches reports whether SteVe sends info for the tag.
-func (row tag) matches(info tagInfo) bool {
+func (row tag) matches(info tagInfo, now time.Time) bool {
 	expires, err := row.expires()
 
 	parent := ""
@@ -53,7 +53,7 @@ func (row tag) matches(info tagInfo) bool {
 	}
 
 	return err == nil && row.Key != noKey &&
-		info.Status == row.status(expires) &&
+		info.Status == row.status(expires, now) &&
 		strings.EqualFold(info.ParentIDTag, parent) &&
 		info.ExpiryDate.Equal(expires)
 }
@@ -72,12 +72,12 @@ func (row tag) expires() (time.Time, error) {
 	return date, nil
 }
 
-// status returns the status that SteVe calculates for the tag.
-func (row tag) status(expires time.Time) string {
+// status returns the status that SteVe calculates for the tag at the time now.
+func (row tag) status(expires, now time.Time) string {
 	switch {
 	case row.MaxTransactions == noTransaction:
 		return statusBlocked
-	case !expires.IsZero() && expires.Before(time.Now()):
+	case !expires.IsZero() && expires.Before(now):
 		return statusExpired
 	default:
 		return statusAccepted

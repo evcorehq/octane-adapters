@@ -471,7 +471,7 @@ func (t *Target) checkInfo(ctx context.Context, entry localListEntry) error {
 		return err
 	}
 
-	if !row.matches(*entry.Info) {
+	if !row.matches(*entry.Info, time.Now()) {
 		return fmt.Errorf("%w: SteVe sends what it stores about id token %s, "+
 			"which is not what the list says",
 			control.ErrNotSupported, entry.IDTag)
