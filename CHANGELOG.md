@@ -10,6 +10,10 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- An adapter for [nano-csms](https://github.com/starepravo/nano-csms), for OCPP
+  1.6: the package `nanocsms`, the program `cmd/nanocsms-adapter` and
+  `rig/nanocsms`. It sends every command of OCPP 1.6, without the ones of the
+  Security Whitepaper.
 - An adapter for [OCPP Manager](https://github.com/davbauer/ocpp-manager), for
   OCPP 1.6: the package `ocppmanager`, the program `cmd/ocppmanager-adapter` and
   `rig/ocppmanager`. It registers stations and id tokens, sets the

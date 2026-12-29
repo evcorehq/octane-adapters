@@ -14,6 +14,7 @@ on:
       - "evtivity/**"
       - "homeassistant/**"
       - "iobroker/**"
+      - "nanocsms/**"
       - "ocppcs/**"
       - "ocppmanager/**"
       - "opencpo/**"
@@ -46,6 +47,7 @@ jobs:
           - evtivity
           - homeassistant
           - iobroker
+          - nanocsms
           - ocppcs
           - ocppmanager
           - opencpo
