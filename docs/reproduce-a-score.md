@@ -123,7 +123,7 @@ all stories that count. A CSMS that speaks only OCPP 1.6 reaches 212 at most.
 | --- | --- | --- | --- | --- |
 | Codetics OCPP | 984 | 79/79 | 226/226 | 291/305 |
 | EVtivity | 908 | 77/79 | 215/226 | 273/305 |
-| CitrineOS | 793 | 58/79 | 222/226 | 243/305 |
+| CitrineOS | 794 | 58/79 | 222/226 | 244/305 |
 | EV Supervision Lite | 542 | 77/79 | 215/226 | - |
 | SteVe | 211 | 76/79 | - | - |
 | Eveys | 188 | 71/79 | - | - |
@@ -131,15 +131,19 @@ all stories that count. A CSMS that speaks only OCPP 1.6 reaches 212 at most.
 | OpenCPO Core | 139 | 64/79 | 0/226 | - |
 | nano-csms | 123 | 60/79 | - | - |
 
-Measured on 2026-12-29 with the setup above. Three things differ from a run of
+Measured on 2026-12-29 with the setup above. Four things differ from a run of
 `rig/run.sh` today:
 
 - The machine could not build images, so these were put together from the same
   commits and versions by hand. The compose files build or pull them. CI does
   that for each CSMS and runs a few stories, which pass.
 - Some versions of a CSMS ran again after a last fix of the setup, and the others
-  did not. Octane came from the branch that became the commit of
-  [rig/octane.commit](../rig/octane.commit).
+  did not.
+- CitrineOS ran with Octane from the branch that became the commit of
+  [rig/octane.commit](../rig/octane.commit). The other CSMSs ran with the older
+  commit `47ddc18`, whose stations do not report their charging profiles by
+  themselves. Codetics OCPP, EVtivity, EV Supervision Lite, SteVe and Eveys ran
+  once more with the new one, and lost no other story.
 - The three runs of a CSMS ran at the same time (`RIG_PARALLEL=1`).
 
 The lists below say what each lost story is about. When nothing else is said, the
@@ -246,9 +250,6 @@ reason is in the CSMS.
   ClearTariffs or RequestBatterySwap.
 - OCPP 2.1, 14 stories: its API refuses a value of OCPP 2.1 in the command, such
   as the reset type `ImmediateAndResume` or the profile kind `Dynamic`.
-- OCPP 2.1, 1 story (`chargingprofile_resume_powerfailure`): **On our side:**
-  CitrineOS sends a charging profile again only when the station has reported
-  it, and the station of Octane reports none by itself.
 - OCPP 2.1, 1 story (`contract_hashdata_accepted`): it asks the OCSP responder
   with a wrong serial number when the first bit of the number is set.
 - OCPP 2.1, 1 story (`deralarm_undervoltage_reported`): it refuses a valid
