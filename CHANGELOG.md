@@ -10,6 +10,11 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- An adapter for the gateway of [Eveys](https://github.com/eveys-mobility/OCPP),
+  for OCPP 1.6: the package `eveys`, the program `cmd/eveys-adapter` and
+  `rig/eveys`. It is the backend that the gateway asks about stations and id
+  tokens too. It sets each BootNotification answer and id token status, and sends
+  every command except DeleteCertificate.
 - An adapter for [OCPP Manager](https://github.com/davbauer/ocpp-manager), for
   OCPP 1.6: the package `ocppmanager`, the program `cmd/ocppmanager-adapter` and
   `rig/ocppmanager`. It registers stations and id tokens, sets the

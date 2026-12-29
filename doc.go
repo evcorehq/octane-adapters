@@ -16,6 +16,7 @@
 //   - [github.com/evcorehq/octaneadapters/citrineos],
 //     [github.com/evcorehq/octaneadapters/codetics],
 //     [github.com/evcorehq/octaneadapters/dallmann],
+//     [github.com/evcorehq/octaneadapters/eveys],
 //     [github.com/evcorehq/octaneadapters/evtivity],
 //     [github.com/evcorehq/octaneadapters/homeassistant],
 //     [github.com/evcorehq/octaneadapters/iobroker],

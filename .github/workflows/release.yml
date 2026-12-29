@@ -85,6 +85,7 @@ jobs:
           - citrineos-adapter
           - codetics-adapter
           - dallmann-adapter
+          - eveys-adapter
           - evtivity-adapter
           - homeassistant-adapter
           - iobroker-adapter

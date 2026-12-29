@@ -11,6 +11,7 @@ on:
       - "codetics/**"
       - "control/**"
       - "dallmann/**"
+      - "eveys/**"
       - "evtivity/**"
       - "homeassistant/**"
       - "iobroker/**"
@@ -43,6 +44,7 @@ jobs:
         csms:
           - codetics
           - dallmann
+          - eveys
           - evtivity
           - homeassistant
           - iobroker
