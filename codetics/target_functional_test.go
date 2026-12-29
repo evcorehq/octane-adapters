@@ -553,12 +553,26 @@ func TestCSMSUnavailable(t *testing.T) {
 func TestNewInvalid(t *testing.T) {
 	t.Parallel()
 
-	_, err := codetics.New(codetics.Config{
-		HTTPClient: http.DefaultClient, CommandDone: nil, APIURL: "codetics",
-		APIToken: "", CostMode: "",
-	})
-	if !errors.Is(err, codetics.ErrConfig) {
-		t.Errorf("New = %v, want ErrConfig", err)
+	done := func(string, string, error) {}
+
+	for name, cfg := range map[string]codetics.Config{
+		"no absolute URL": {
+			HTTPClient: http.DefaultClient, CommandDone: done, APIURL: "csms",
+			APIToken: "", CostMode: "",
+		},
+		"no HTTPClient": {
+			HTTPClient: nil, CommandDone: done, APIURL: "http://csms",
+			APIToken: "", CostMode: "",
+		},
+		"no CommandDone": {
+			HTTPClient: http.DefaultClient, CommandDone: nil,
+			APIURL: "http://csms", APIToken: "", CostMode: "",
+		},
+	} {
+		_, err := codetics.New(cfg)
+		if !errors.Is(err, codetics.ErrConfig) {
+			t.Errorf("%s: New = %v, want ErrConfig", name, err)
+		}
 	}
 }
 

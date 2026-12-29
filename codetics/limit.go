@@ -1,13 +1,12 @@
 package codetics
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 
-	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 // transactionLimit is a TransactionLimitType of OCPP 2.1.
@@ -37,7 +36,7 @@ func (t *Target) LimitTransaction(
 ) error {
 	var wanted transactionLimit
 
-	err := decodeKnown(limit, &wanted)
+	err := csms.DecodeKnown(limit, &wanted)
 	if err != nil {
 		return fmt.Errorf("limit of a transaction: %w", err)
 	}
@@ -59,18 +58,4 @@ func (t *Target) LimitTransaction(
 	}
 
 	return t.send(ctx, http.MethodPut, path, limits(wanted), nil)
-}
-
-// decodeKnown decodes a JSON object into target. A member that target does not
-// have is one that the CSMS has no place for.
-func decodeKnown(content json.RawMessage, target any) error {
-	decoder := json.NewDecoder(bytes.NewReader(content))
-	decoder.DisallowUnknownFields()
-
-	err := decoder.Decode(target)
-	if err != nil {
-		return fmt.Errorf("%w: %w", control.ErrNotSupported, err)
-	}
-
-	return nil
 }

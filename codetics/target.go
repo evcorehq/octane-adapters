@@ -83,6 +83,10 @@ func New(cfg Config) (*Target, error) {
 			ErrConfig, cfg.APIURL)
 	}
 
+	if cfg.HTTPClient == nil || cfg.CommandDone == nil {
+		return nil, fmt.Errorf("%w: a field has no value", ErrConfig)
+	}
+
 	cfg.APIURL = strings.TrimSuffix(cfg.APIURL, "/")
 
 	return &Target{
