@@ -56,6 +56,8 @@ every piece can be used alone, by any project.
 | [cmd/ocppcs-adapter/](cmd/ocppcs-adapter/main.go) | The control adapter program for OCPP CS |
 | [opencpo/](opencpo/doc.go) | The OpenCPO Core target, through its REST API |
 | [cmd/opencpo-adapter/](cmd/opencpo-adapter/main.go) | The control adapter program for OpenCPO Core |
+| [savekar/](savekar/doc.go) | The Savekar EV target, through its REST API |
+| [cmd/savekar-adapter/](cmd/savekar-adapter/main.go) | The control adapter program for Savekar EV |
 | [steve/](steve/doc.go) | The SteVe 3.15.0 target, through its REST API and its web pages |
 | [cmd/steve-adapter/](cmd/steve-adapter/main.go) | The control adapter program for SteVe |
 | [lab/](lab/doc.go), [cmd/lab/](cmd/lab/main.go) | The lab: a contract certificate provider, its OCSP responder, and a log server, for the stories that need them |
@@ -99,7 +101,8 @@ docker run --publish 127.0.0.1:8100:8100 \
 
 The images are `citrineos-adapter`, `evtivity-adapter` and `steve-adapter`,
 `codetics-adapter` from v0.2.0 on, and `lab` from v0.3.0 on. The next release
-adds `dallmann-adapter`, `ocppcs-adapter` and `opencpo-adapter`.
+adds `dallmann-adapter`, `ocppcs-adapter`, `opencpo-adapter` and
+`savekar-adapter`.
 
 Each program lists its settings, such as
 [citrineos-adapter](cmd/citrineos-adapter/main.go). When you
@@ -142,6 +145,7 @@ your CSMS.
 | [OCPP CS](https://github.com/apostoldevel/ocpp-cs) | image of 2026-03-15 | 1.6, 2.0.1 | [ocppcs/](ocppcs/doc.go) | Alexis Sánchez |
 | [OCPP.Core](https://github.com/dallmann-consulting/OCPP.Core) | 1.10.0 | 1.6, 2.0.1, 2.1 | [dallmann/](dallmann/doc.go) | Alexis Sánchez |
 | [OpenCPO Core](https://github.com/opencpo/opencpo-core) | commit b2d5ee8 | 1.6 | [opencpo/](opencpo/doc.go) | Alexis Sánchez |
+| [Savekar EV](https://github.com/savekar-ev/OCPP-1.6-Charging-Point-Management-System) | commit e10d6eb | 1.6 | [savekar/](savekar/doc.go) | Alexis Sánchez |
 | [SteVe](https://github.com/steve-community/steve) | 3.15.0 | 1.6 | [steve/](steve/doc.go) | Alexis Sánchez |
 
 An adapter can also stay in the repository of its author. Open a pull request
