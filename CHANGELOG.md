@@ -18,6 +18,44 @@ with the section names of Conventional Changelog. The project follows
 - The setting `RIG_STORIES` of a `rig.env` is now `RIG_SMOKE_STORIES`: the few
   stories that CI runs. A score always runs every story.
 
+### Bug Fixes
+
+- The control contract refuses more requests that are not valid, with HTTP 400: a
+  body with text after its JSON value, an id token with an empty `type`, and a
+  payment without an `evseId`. It also refuses `GetCertificateChainStatus` as a
+  command, because the station sends that message (OCPP 2.1, use case M07).
+- An adapter answers `not_supported` for more fields that its CSMS has no place
+  for. Before, it left them out:
+  - SteVe: unknown fields of SendLocalList, SetChargingProfile,
+    RemoteStartTransaction and DeleteCertificate, a `transactionId` in the profile
+    of a RemoteStartTransaction, and an `idTagInfo` that is not what SteVe stores.
+  - EVtivity: unknown fields of a payment, and another attribute or instance of
+    the password variable.
+  - CitrineOS: unknown fields of a payment.
+  - The template: the serial number and the organization of a station.
+- The Codetics adapter sends a ClearChargingProfile as it is when the API for
+  profiles can't say the same. It does not send a charging profile a second time
+  after an answer 401 or 5xx.
+- The Codetics and CitrineOS adapters count a QR code as refused only when the
+  CSMS refused the code. A server error or a wrong API token is now an error.
+- The Codetics and EVtivity adapters escape the station in the address of a QR
+  code.
+- The EVtivity and CitrineOS adapters refuse a limit without an amount, and the
+  EVtivity adapter one that is too large. Before, they sent a wrong amount.
+- `evtivity-adapter` stops when only one of `EVTIVITY_CA_CERT_FILE` and
+  `EVTIVITY_CA_KEY_FILE` is set.
+- The CitrineOS adapter sets the OCPP version of a known station after a restart
+  of the adapter. An answer without any confirmation is now `csms_refused`.
+- The Eveys adapter also stores a new password when the station answers
+  `RebootRequired`.
+- `codetics.New`, `evtivity.New` and `template.New` refuse a configuration without
+  `HTTPClient` or `CommandDone`, as the other adapters do.
+- The lab answers an OCSP request with the hash algorithm of the request, so a
+  CSMS that asks with SHA-1 finds its certificate. It keeps the whole subject of
+  a certificate signing request, such as its domainComponent.
+- A score keeps the log of the CSMS for each OCPP version, as `compose-1.6.log`.
+  Before, the last version replaced the logs of the others.
+
 ### Build System
 
 - `make test-fuzz` fails when a package does not compile. Before, it left out the

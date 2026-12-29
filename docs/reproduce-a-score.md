@@ -21,7 +21,8 @@ It does this:
    with an empty database. Octane keeps no result of an earlier run.
 5. It prints the Octane Score, and writes it to
    `results/steve/score/score.txt`. Each run has its reports next to it, as
-   JSON and as HTML, with the log of the CSMS in `compose.log`.
+   JSON and as HTML, with the log of the CSMS in `compose-1.6.log`, and so on
+   for each version.
 
 A run takes about 15 minutes for OCPP 1.6, and up to an hour for OCPP 2.0.1 or
 2.1. `RIG_PARALLEL=1` does the three runs at the same time, on three servers.
