@@ -10,6 +10,9 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- An adapter for [OpenCPO Core](https://github.com/opencpo/opencpo-core), for
+  OCPP 1.6: the package `opencpo`, the program `cmd/opencpo-adapter` and
+  `rig/opencpo`. It sets up stations and id tokens, and sends each command.
 - An adapter for [OCPP CS](https://github.com/apostoldevel/ocpp-cs), for OCPP 1.6
   and 2.0.1: the package `ocppcs`, the program `cmd/ocppcs-adapter` and
   `rig/ocppcs`. It sends each command that OCPP CS knows. OCPP CS accepts every
