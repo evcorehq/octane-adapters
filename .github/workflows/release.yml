@@ -90,6 +90,7 @@ jobs:
           - iobroker-adapter
           - lab
           - ocppcs-adapter
+          - ocppmanager-adapter
           - opencpo-adapter
           - savekar-adapter
           - steve-adapter

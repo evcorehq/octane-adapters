@@ -226,9 +226,9 @@ CI runs the same commands. Run `make check` before pushing.
   listener. `citrineos/target_functional_test.go` runs the CitrineOS target
   against the fake CitrineOS of `citrineos/fake_functional_test.go`.
   `template/`, `codetics/`, `dallmann/`, `evtivity/`, `homeassistant/`,
-  `iobroker/`, `ocppcs/`, `opencpo/`, `savekar/` and `steve/` have the same kind
-  of test, in `target_functional_test.go`. The tests in `cmd/` start each
-  program and stop it.
+  `iobroker/`, `ocppcs/`, `ocppmanager/`, `opencpo/`, `savekar/` and `steve/`
+  have the same kind of test, in `target_functional_test.go`. The tests in
+  `cmd/` start each program and stop it.
 - Integration tests: none. This module holds no SQL.
 - End-to-end tests: `rig/run.sh <csms>` runs Octane stories against a CSMS in
   Docker, through its adapter, after `octane adapter check`. The workflow "Rig"

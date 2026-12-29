@@ -10,6 +10,10 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- An adapter for [OCPP Manager](https://github.com/davbauer/ocpp-manager), for
+  OCPP 1.6: the package `ocppmanager`, the program `cmd/ocppmanager-adapter` and
+  `rig/ocppmanager`. It registers stations and id tokens, sets the
+  BootNotification answer, and sends Reset and UnlockConnector.
 - An adapter for the [OCPP integration](https://github.com/lbbrhzn/ocpp) of Home
   Assistant, for OCPP 1.6, 2.0.1 and 2.1: the package `homeassistant`, the
   program `cmd/homeassistant-adapter` and `rig/homeassistant`. It uses the REST
