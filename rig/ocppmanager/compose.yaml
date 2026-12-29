@@ -1,0 +1,66 @@
+# OCPP Manager with its database and its control adapter, for Octane.
+#
+# OCPP Manager has no releases, so Docker builds it here from a pinned commit.
+# Nothing of it is copied into this repository or changed. It is under the
+# CC BY-NC 4.0 licence, which allows no commercial use.
+#
+# Test credentials only. Never put real credentials in this file.
+#
+# Ports on the host:
+#   3000  web pages, REST API (the control adapter calls it) and OCPP-J
+#         WebSocket for OCPP 1.6, security profile 0
+#   8100  control adapter (Octane control contract, version 1)
+#
+# OCPP Manager has no security profiles, so Octane skips their stories.
+#
+# OCPP Manager looks up a station in its database after the handshake, and loses
+# a message that comes meanwhile. Octane sends BootNotification at once, so the
+# rig runs only the story that sends nothing. The other stories pass or fail by
+# chance.
+#
+# `rig/run.sh ocppmanager` starts it and runs stories.
+
+name: rig-ocppmanager
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ocppmanager
+      POSTGRES_PASSWORD: ocppmanager
+      POSTGRES_DB: ocppmanager
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "ocppmanager"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  ocpp-manager:
+    build:
+      context: https://github.com/davbauer/ocpp-manager.git#8a9023e0240fc1d2ac34a8ecfeab3dd384b4d0d8
+    environment:
+      DATABASE_URL: postgres://ocppmanager:ocppmanager@postgres:5432/ocppmanager
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The API answers after the migration of the database.
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/charger"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+  control-adapter:
+    build:
+      context: ../..
+      args:
+        ADAPTER: ocppmanager-adapter
+    environment:
+      OCPPMANAGER_URL: http://ocpp-manager:3000
+    ports:
+      - "8100:8100"
+    depends_on:
+      ocpp-manager:
+        condition: service_healthy

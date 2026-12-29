@@ -8,6 +8,13 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Features
+
+- An adapter for [OCPP Manager](https://github.com/davbauer/ocpp-manager), for
+  OCPP 1.6: the package `ocppmanager`, the program `cmd/ocppmanager-adapter` and
+  `rig/ocppmanager`. It registers stations and id tokens, sets the
+  BootNotification answer, and sends Reset and UnlockConnector.
+
 ### Documentation
 
 - The README and the guide link the OpenAPI file of the control contract at its
