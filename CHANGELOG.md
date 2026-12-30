@@ -17,6 +17,11 @@ with the section names of Conventional Changelog. The project follows
   seconds. With a time, Go sometimes fails with "context deadline exceeded" although
   no input failed.
 
+### Build System
+
+- CI shows the last diagnostic of a tool also when its output has no line break
+  at the end.
+
 ## [v0.6.0] - 2026-12-30
 
 Use this version with Octane v0.6.0 or later. The adapters refuse the id tokens and
