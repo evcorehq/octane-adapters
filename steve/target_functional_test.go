@@ -58,6 +58,9 @@ const (
 	profile1            = 1
 	oneResult           = 1
 	eachTransaction     = "-1"
+	unlimited           = -1
+	expiryField         = "expiryDate"
+	parentField         = "parentIdTag"
 	idTagField          = "idTag"
 	otherTag            = "A"
 	waitForCommand      = 10 * time.Second
@@ -497,9 +500,9 @@ func TestTarget_ProvisionIDToken(t *testing.T) {
 		{maxTransactions, "0", idToken("Blocked", "", nil)},
 		{maxTransactions, eachTransaction, idToken(expired, "", nil)},
 		{"expired", "true", idToken(expired, "", nil)},
-		{"expiryDate", "2030-01-01T00:00:00Z", idToken(accepted, "", date(t))},
-		{"expiryDate", "<nil>", idToken(accepted, group, nil)},
-		{"parentIdTag", group, idToken(accepted, group, nil)},
+		{expiryField, "2030-01-01T00:00:00Z", idToken(accepted, "", date(t))},
+		{expiryField, "<nil>", idToken(accepted, group, nil)},
+		{parentField, group, idToken(accepted, group, nil)},
 	} {
 		err := target.ProvisionIDToken(t.Context(), oneTag, step.token)
 		if err != nil {
@@ -624,9 +627,9 @@ func commandCases() []commandCase {
 		{
 			localList, `{"listVersion":3,"updateType":"Differential",
 				"localAuthorizationList":[{"idTag":"A"},
-				{"idTag":"B","idTagInfo":{"status":"Accepted"}}]}`,
+				{"idTag":"tag1","idTagInfo":{` + groupInfo + `}}]}`,
 			`{"listVersion":3,"updateType":"Differential",
-				"addUpdateList":["B"],"deleteList":["A"]}`,
+				"addUpdateList":["tag1"],"deleteList":["A"]}`,
 		},
 		{
 			"SignedUpdateFirmware", `{"requestId":1,"retries":2,"firmware":{
@@ -641,9 +644,7 @@ func TestTarget_SendCommand(t *testing.T) {
 
 	for _, test := range commandCases() {
 		fake, target := registered(t)
-		fake.tags[firstKey] = map[string]any{
-			idTagField: oneTag, "parentIdTag": group,
-		}
+		fake.tags[firstKey] = groupTag()
 
 		err := target.SendCommand(
 			t.Context(), stationID, test.action, json.RawMessage(test.payload))
@@ -661,6 +662,60 @@ func TestTarget_SendCommand(t *testing.T) {
 	}
 }
 
+// groupInfo is what SteVe sends about a [groupTag].
+const groupInfo = `"status":"Accepted","parentIdTag":"group"`
+
+// groupTag is a tag as SteVe has it: accepted, and in a group.
+func groupTag() map[string]any {
+	return map[string]any{
+		"ocppTagPk": firstKey, idTagField: oneTag, parentField: group,
+		maxTransactions: unlimited,
+	}
+}
+
+// A local list that says something else about a tag than SteVe stores.
+func TestTarget_SendCommand_LocalList(t *testing.T) {
+	t.Parallel()
+
+	fake, target := registered(t)
+	fake.tags[firstKey] = groupTag()
+
+	const blocked = `"status":"Blocked","parentIdTag":"group"`
+
+	check := func(idTag, info string, want error) {
+		err := target.SendCommand(t.Context(), stationID, localList,
+			json.RawMessage(`{"listVersion":3,"updateType":"Differential",
+				"localAuthorizationList":[{"idTag":"`+idTag+`",
+				"idTagInfo":{`+info+`}}]}`))
+		if !errors.Is(err, want) {
+			t.Errorf(wrongError, info, err, want)
+		}
+	}
+
+	for info, idTag := range map[string]string{
+		`"status":"Accepted"`:                              "new",
+		`"status":"Accepted","parentIdTag":""`:             oneTag,
+		`"status":"Accepted","parentIdTag":"other"`:        oneTag,
+		groupInfo + `,"x":"y"`:                             oneTag,
+		groupInfo + `,"expiryDate":"2099-01-01T00:00:00Z"`: oneTag,
+		blocked: oneTag,
+	} {
+		check(idTag, info, control.ErrNotSupported)
+	}
+
+	fake.tags[firstKey][maxTransactions] = none
+
+	check(oneTag, blocked, nil)
+
+	fake.tags[firstKey] = groupTag()
+	fake.tags[firstKey][expiryField] = "2020-01-01T00:00:00Z"
+
+	const over = `"status":"Expired","parentIdTag":"GROUP",
+		"expiryDate":"2020-01-01T00:00:00.000Z"`
+
+	check(oneTag, over, nil)
+}
+
 func TestTarget_SendCommand_NotSupported(t *testing.T) {
 	t.Parallel()
 
@@ -672,6 +727,16 @@ func TestTarget_SendCommand_NotSupported(t *testing.T) {
 		{reserveNow, `{"idTag":"A","expiryDate":"2020-01-01T00:00:00Z"}`},
 		{reserveNow, `{"idTag":"A","parentIdTag":"B"}`},
 		{configure, `{"key":"AuthorizationKey","value":"00"}`},
+		{localList, `{"updateType":"Full"}`},
+		{localList, `{"listVersion":2,"updateType":"Full","other":1}`},
+		{setProfile, `{"csChargingProfiles":{
+			"chargingProfilePurpose":"TxProfile"}}`},
+		{setProfile, `{"connectorId":1,"other":1,"csChargingProfiles":{
+			"chargingProfilePurpose":"TxProfile"}}`},
+		{remoteStart, `{"idTag":"A","other":1}`},
+		{remoteStart, `{"idTag":"A","chargingProfile":{"transactionId":9,
+			"chargingProfilePurpose":"TxProfile"}}`},
+		{deleteCertificate, `{"certificateHashData":{},"other":1}`},
 	} {
 		err := target.SendCommand(
 			t.Context(), stationID, test.action, json.RawMessage(test.payload))

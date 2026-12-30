@@ -501,6 +501,14 @@ func invalidCases() []invalidCase {
 			http.StatusBadRequest, codeInvalid,
 		},
 		{
+			"object end after the body", http.MethodPut, pathStation,
+			bodyStation + "}", http.StatusBadRequest, codeInvalid,
+		},
+		{
+			"list end after the body", http.MethodPut, pathStation,
+			bodyStation + "] x", http.StatusBadRequest, codeInvalid,
+		},
+		{
 			"boot status", http.MethodPut, pathBoot, `{"status":"Maybe"}`,
 			http.StatusBadRequest, codeInvalid,
 		},
@@ -537,6 +545,11 @@ func invalidTokenCases() []invalidCase {
 			http.StatusBadRequest, codeInvalid,
 		},
 		{
+			"empty token type", http.MethodPut, pathToken,
+			`{"status":"NoCredit","type":""}`,
+			http.StatusBadRequest, codeInvalid,
+		},
+		{
 			"token expiry", http.MethodPut, pathToken,
 			`{"status":"Accepted","expiryDate":"tomorrow"}`,
 			http.StatusBadRequest, codeInvalid,
@@ -555,6 +568,12 @@ func invalidCommandCases() []invalidCase {
 	return []invalidCase{
 		{
 			"unknown action", http.MethodPost, pathCommands + "Authorize",
+			bodyEmpty, http.StatusBadRequest, codeInvalid,
+		},
+		{
+			// The station sends it (OCPP 2.1 Part 2, use case M07).
+			"action of the station", http.MethodPost,
+			pathCommands + "GetCertificateChainStatus",
 			bodyEmpty, http.StatusBadRequest, codeInvalid,
 		},
 		{

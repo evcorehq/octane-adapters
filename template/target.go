@@ -61,6 +61,10 @@ func New(cfg Config) (*Target, error) {
 			ErrConfig, cfg.APIURL)
 	}
 
+	if cfg.HTTPClient == nil || cfg.CommandDone == nil {
+		return nil, fmt.Errorf("%w: a field has no value", ErrConfig)
+	}
+
 	cfg.APIURL = strings.TrimSuffix(cfg.APIURL, "/")
 
 	return &Target{Unsupported: control.Unsupported{}, cfg: cfg}, nil
@@ -79,6 +83,11 @@ func (t *Target) RegisterStation(
 		station.BasicAuthPassword != nil {
 		return fmt.Errorf("%w: the CSMS has no API for security profiles",
 			control.ErrNotSupported)
+	}
+
+	if station.SerialNumber != "" || station.OrganizationName != "" {
+		return fmt.Errorf("%w: the CSMS stores nothing about the client "+
+			"certificate of a station", control.ErrNotSupported)
 	}
 
 	return t.send(ctx, http.MethodPut,

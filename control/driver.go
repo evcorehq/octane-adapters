@@ -1,6 +1,7 @@
 package control
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -11,7 +12,7 @@ var (
 	// errNoProvide is the answer to a request that does not say whether the
 	// CSMS gives charging profiles.
 	errNoProvide = errors.New("provide: is required")
-	// errEVSEID is the answer to a QR code without an EVSE.
+	// errEVSEID is the answer to a payment or a QR code without an EVSE.
 	errEVSEID = errors.New("evseId: must be greater than 0")
 	// errFault is the answer to an unknown fault of a QR code.
 	errFault = errors.New("fault: must be " + QRCodeFaultWrongTOTP + " or " +
@@ -66,7 +67,19 @@ func (h *handler) pay(writer http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	err := h.target.Pay(
+	var body struct {
+		EVSEID int `json:"evseId"`
+	}
+
+	err := json.Unmarshal(payment, &body)
+	if err != nil || body.EVSEID < minEVSEID {
+		writeError(writer, http.StatusBadRequest, codeInvalidRequest,
+			errEVSEID.Error())
+
+		return
+	}
+
+	err = h.target.Pay(
 		req.Context(), req.PathValue(paramStationID), payment)
 	writeResult(writer, http.StatusAccepted, err)
 }

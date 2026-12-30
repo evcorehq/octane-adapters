@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 // commandWait is how long SendCommand waits for an early refusal. SteVe
@@ -49,6 +50,7 @@ const (
 	keyMember     = "key"
 	configKey     = "customConfKey"
 	configValue   = "value"
+	listVersion   = "listVersion"
 )
 
 // same makes a map in which each name stands for itself.
@@ -210,7 +212,7 @@ func (t *Target) commandBody(
 ) (map[string]any, error) {
 	switch action {
 	case "SendLocalList":
-		return localListBody(payload)
+		return t.localListBody(ctx, payload)
 	case "SetChargingProfile":
 		return t.setProfileBody(ctx, payload)
 	case "RemoteStartTransaction":
@@ -390,40 +392,96 @@ type localList struct {
 }
 
 type localListEntry struct {
-	Info  json.RawMessage `json:"idTagInfo"`
-	IDTag string          `json:"idTag"`
+	Info  *tagInfo `json:"idTagInfo"`
+	IDTag string   `json:"idTag"`
+}
+
+// tagInfo is an IdTagInfo of OCPP 1.6 (section 7.27).
+type tagInfo struct {
+	ExpiryDate  time.Time `json:"expiryDate"`
+	Status      string    `json:"status"`
+	ParentIDTag string    `json:"parentIdTag"`
 }
 
 // localListBody is the body for SendLocalList. SteVe takes the names of tags,
 // and sends what it stores about them.
-func localListBody(payload json.RawMessage) (map[string]any, error) {
+func (t *Target) localListBody(
+	ctx context.Context,
+	payload json.RawMessage,
+) (map[string]any, error) {
 	var list localList
 
-	err := json.Unmarshal(payload, &list)
+	err := csms.DecodeKnown(payload, &list)
 	if err != nil {
-		return nil, fmt.Errorf("decode the payload: %w", err)
+		return nil, fmt.Errorf(wrongPayload, err)
+	}
+
+	if list.ListVersion == "" {
+		return nil, missing(listVersion)
+	}
+
+	body := map[string]any{
+		listVersion: list.ListVersion, "updateType": list.UpdateType,
 	}
 
 	// SteVe sends all its tags in a Full list, and takes no names for it.
 	if list.UpdateType == "Full" {
-		return map[string]any{
-			"listVersion": list.ListVersion, "updateType": list.UpdateType,
-			"sendEmptyListWhenFull": len(list.Entries) == noEntries,
-		}, nil
+		body["sendEmptyListWhenFull"] = len(list.Entries) == noEntries
+
+		return body, nil
 	}
 
+	return body, t.addChangedTags(ctx, body, list.Entries)
+}
+
+// addChangedTags gives the body of a Differential list the tags that the
+// station stores, and the ones that it removes.
+func (t *Target) addChangedTags(
+	ctx context.Context,
+	body map[string]any,
+	entries []localListEntry,
+) error {
 	stored, removed := []string{}, []string{}
 
-	for _, entry := range list.Entries {
+	for _, entry := range entries {
 		if entry.Info == nil {
 			removed = append(removed, entry.IDTag)
-		} else {
-			stored = append(stored, entry.IDTag)
+
+			continue
 		}
+
+		err := t.checkInfo(ctx, entry)
+		if err != nil {
+			return err
+		}
+
+		stored = append(stored, entry.IDTag)
 	}
 
-	return map[string]any{
-		"listVersion": list.ListVersion, "updateType": list.UpdateType,
-		"addUpdateList": stored, "deleteList": removed,
-	}, nil
+	body["addUpdateList"], body["deleteList"] = stored, removed
+
+	return nil
+}
+
+// checkInfo returns an error unless SteVe stores the same about the tag as the
+// entry says.
+func (t *Target) checkInfo(ctx context.Context, entry localListEntry) error {
+	row, err := t.findTag(ctx, entry.IDTag)
+	if err != nil {
+		return err
+	}
+
+	if !row.matches(*entry.Info, time.Now()) {
+		return fmt.Errorf("%w: SteVe sends what it stores about id token %s, "+
+			"which is not what the list says",
+			control.ErrNotSupported, entry.IDTag)
+	}
+
+	return nil
+}
+
+// missing is the error for a payload without a member that SteVe needs.
+func missing(member string) error {
+	return fmt.Errorf("%w: SteVe sends no request without %s",
+		control.ErrNotSupported, member)
 }

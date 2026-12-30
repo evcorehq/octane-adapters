@@ -160,8 +160,7 @@ func (c *Contracts) signRequest(body []byte) (*x509.Certificate, error) {
 		return nil, fmt.Errorf("lab: check the signing request: %w", err)
 	}
 
-	signed, err := c.sign(
-		signing.Subject, signing.PublicKey, lowSerial, &c.cpoSubCA)
+	signed, err := c.sign(signing, lowSerial, &c.cpoSubCA)
 	if err != nil {
 		return nil, err
 	}

@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 // noLimit is the time limit of a QR code without one.
@@ -51,7 +53,7 @@ func (t *Target) Pay(
 ) error {
 	var paid payment
 
-	err := decodeKnown(data, &paid)
+	err := csms.DecodeKnown(data, &paid)
 	if err != nil {
 		return fmt.Errorf("payment: %w", err)
 	}
@@ -79,7 +81,7 @@ func (t *Target) ScanQRCode(
 		})
 	}
 
-	station := stationID
+	station := url.PathEscape(stationID)
 	if code.Fault == control.QRCodeFaultNoStation {
 		station = ""
 	}
@@ -87,7 +89,7 @@ func (t *Target) ScanQRCode(
 	err := t.send(ctx, http.MethodPost, "/payments/qr/validate",
 		map[string]string{"url": fmt.Sprintf(
 			"https://csms/qr/%s/%d?totp=wrong-00", station, code.EVSEID)}, nil)
-	if errors.Is(err, control.ErrCSMSRefused) {
+	if errors.Is(err, errInvalidRequest) {
 		return nil
 	}
 

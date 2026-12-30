@@ -23,6 +23,9 @@ const (
 	// passwordKey is the setting of a station that has its password.
 	passwordKey = "AuthorizationKey"
 	accepted    = "Accepted"
+	// rebootRequired says that the station took the value, and uses it after
+	// its next start (OCPP 1.6 section 7.22, ConfigurationStatus).
+	rebootRequired = "RebootRequired"
 	// stationsPath is the path of the stations.
 	stationsPath = "/api/v1/charge-points/"
 
@@ -230,7 +233,9 @@ func (t *Target) command(
 	key, isKey := body["key"].(string)
 	password, isText := body["value"].(string)
 
-	if err == nil && isKey && isText && status == accepted &&
+	stored := status == accepted || status == rebootRequired
+
+	if err == nil && isKey && isText && stored &&
 		strings.EqualFold(key, passwordKey) {
 		return t.setPassword(ctx, stationID, password)
 	}

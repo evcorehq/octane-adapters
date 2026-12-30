@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 // directPayment is the type of the id token of a payment.
@@ -57,7 +58,7 @@ func (t *Target) Pay(
 ) error {
 	var paid payment
 
-	err := json.Unmarshal(data, &paid)
+	err := csms.DecodeKnown(data, &paid)
 	if err != nil {
 		return fmt.Errorf("citrineos: decode the payment: %w", err)
 	}
@@ -113,14 +114,18 @@ func (t *Target) ScanQRCode(
 // enough.
 const noStation = "it must connect before this operation"
 
-// refusedCode reports whether the answer says that the code is not valid.
+// refusedCode reports whether the answer says that the code is not valid. An
+// answer about the token of the adapter says nothing about the code.
 func refusedCode(status int, answer []byte) bool {
-	if status == http.StatusServiceUnavailable {
+	switch status {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return false
+	case http.StatusServiceUnavailable:
 		return bytes.Contains(answer, []byte(noStation))
+	default:
+		return status >= http.StatusBadRequest &&
+			status < http.StatusInternalServerError
 	}
-
-	return status >= http.StatusBadRequest &&
-		status < http.StatusInternalServerError
 }
 
 // openedCode is what the address in the QR code tells CitrineOS.
@@ -274,10 +279,10 @@ func (t *Target) LimitTransaction(
 		}, nil)
 	}
 
-	cost, hasCost := limits["maxCost"]
+	cost := limits["maxCost"]
 	token := t.lastToken()
 
-	if !hasCost || len(limits) != oneLimit || token == "" {
+	if cost == "" || len(limits) != oneLimit || token == "" {
 		return fmt.Errorf("%w: before a transaction starts, CitrineOS limits "+
 			"only the cost", control.ErrNotSupported)
 	}

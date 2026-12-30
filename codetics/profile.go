@@ -8,21 +8,38 @@ import (
 	"strconv"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
-// profileCommand is the payload of a command for charging profiles, of any
-// OCPP version.
+// profileCommand is the payload of a SetChargingProfile, of any OCPP version,
+// or of an UpdateDynamicSchedule.
 type profileCommand struct {
 	EVSEID          *int            `json:"evseId"`
 	ConnectorID     *int            `json:"connectorId"`
-	ID              *int            `json:"id"`
 	ProfileID       *int            `json:"chargingProfileId"`
-	StackLevel      *int            `json:"stackLevel"`
-	Purpose         *string         `json:"chargingProfilePurpose"`
-	Criteria        *profileCommand `json:"chargingProfileCriteria"`
 	Profile         json.RawMessage `json:"chargingProfile"`
 	Profile16       json.RawMessage `json:"csChargingProfiles"`
 	DynamicSchedule json.RawMessage `json:"scheduleUpdate"`
+}
+
+// clear16 is the payload of a ClearChargingProfile of OCPP 1.6.
+type clear16 struct {
+	ID          *int    `json:"id"`
+	ConnectorID *int    `json:"connectorId"`
+	Purpose     *string `json:"chargingProfilePurpose"`
+	StackLevel  *int    `json:"stackLevel"`
+}
+
+// clear2 is the payload of a ClearChargingProfile of OCPP 2.x.
+type clear2 struct {
+	Criteria  criteria2 `json:"chargingProfileCriteria"`
+	ProfileID *int      `json:"chargingProfileId"`
+}
+
+type criteria2 struct {
+	EVSEID     *int    `json:"evseId"`
+	Purpose    *string `json:"chargingProfilePurpose"`
+	StackLevel *int    `json:"stackLevel"`
 }
 
 // setProfile is the body that installs a charging profile.
@@ -50,42 +67,62 @@ type updateProfile struct {
 	DynamicSchedule json.RawMessage `json:"schedule_update"`
 }
 
+// profilesPath is the path below the station for its charging profiles.
+const profilesPath = "/charging-profiles"
+
 // profileRequest returns the path below the station and the body that do the
 // command with the charging profiles of the CSMS. It returns no path when the
 // command has no such request, or when the request can't say the same.
 func profileRequest(action string, payload json.RawMessage) (string, any) {
-	const path = "/charging-profiles"
+	if action == "ClearChargingProfile" {
+		return clearRequest(payload)
+	}
 
 	var cmd profileCommand
 
-	err := decodeKnown(payload, &cmd)
-	if err != nil || !cmd.complete(action) {
-		return "", nil
-	}
+	err := csms.DecodeKnown(payload, &cmd)
 
-	switch action {
-	case "SetChargingProfile":
-		return path, cmd.set()
-	case "ClearChargingProfile":
-		return path + "/clear", cmd.clear()
-	case "UpdateDynamicSchedule":
-		return path + "/" + strconv.Itoa(*cmd.ProfileID) + "/dynamic-update",
-			updateProfile{DynamicSchedule: cmd.DynamicSchedule}
+	switch {
+	case err != nil:
+		return "", nil
+	case action == "SetChargingProfile" &&
+		(cmd.EVSEID != nil || cmd.ConnectorID != nil):
+		return profilesPath, cmd.set()
+	case action == "UpdateDynamicSchedule" && cmd.ProfileID != nil:
+		path := profilesPath + "/" + strconv.Itoa(*cmd.ProfileID) +
+			"/dynamic-update"
+
+		return path, updateProfile{DynamicSchedule: cmd.DynamicSchedule}
 	default:
 		return "", nil
 	}
 }
 
-// complete reports whether a request of the API can say the same as the
-// command.
-func (c profileCommand) complete(action string) bool {
-	switch action {
-	case "SetChargingProfile":
-		return c.EVSEID != nil || c.ConnectorID != nil
-	case "ClearChargingProfile":
-		return c.Criteria == nil || c.ID == nil
-	default:
-		return c.ProfileID != nil
+// clearRequest is [profileRequest] for ClearChargingProfile.
+func clearRequest(payload json.RawMessage) (string, any) {
+	const path = profilesPath + "/clear"
+
+	var first clear16
+
+	err := csms.DecodeKnown(payload, &first)
+	if err == nil {
+		return path, clearProfile{
+			ProfileID: first.ID, EVSEID: first.ConnectorID,
+			Purpose: first.Purpose, StackLevel: first.StackLevel,
+		}
+	}
+
+	var second clear2
+
+	err = csms.DecodeKnown(payload, &second)
+	if err != nil {
+		return "", nil
+	}
+
+	return path, clearProfile{
+		ProfileID: second.ProfileID, EVSEID: second.Criteria.EVSEID,
+		Purpose:    second.Criteria.Purpose,
+		StackLevel: second.Criteria.StackLevel,
 	}
 }
 
@@ -107,30 +144,6 @@ func (c profileCommand) set() setProfile {
 	return body
 }
 
-// clear returns the body for ClearChargingProfile.
-func (c profileCommand) clear() clearProfile {
-	if c.Criteria != nil {
-		body := c.Criteria.clear()
-		body.ProfileID = c.ProfileID
-
-		return body
-	}
-
-	body := clearProfile{
-		ProfileID: c.ProfileID, EVSEID: c.EVSEID,
-		Purpose: c.Purpose, StackLevel: c.StackLevel,
-	}
-	if c.ID != nil {
-		body.ProfileID = c.ID
-	}
-
-	if c.ConnectorID != nil {
-		body.EVSEID = c.ConnectorID
-	}
-
-	return body
-}
-
 // sendAction makes the CSMS send action to the station. The CSMS keeps a
 // charging profile only when its own API for profiles sends it. That API
 // refuses some requests before it sends anything, such as a profile for a
@@ -145,9 +158,8 @@ func (t *Target) sendAction(
 	if path != "" {
 		err := t.send(
 			ctx, http.MethodPost, stationPath(stationID)+path, body, nil)
-		if errors.Is(err, errStationAnswer) ||
-			!errors.Is(err, control.ErrCSMSRefused) &&
-				!errors.Is(err, control.ErrUnknownStation) {
+		if !errors.Is(err, errInvalidRequest) &&
+			!errors.Is(err, control.ErrUnknownStation) {
 			return err
 		}
 	}

@@ -7,17 +7,21 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/evcorehq/octaneadapters/control"
 )
 
 const tagsPath = "/api/v1/ocppTags"
 
-// The authorization statuses that need a step of their own.
+// The authorization statuses that SteVe can give a tag, and Invalid for a tag
+// that it does not have.
 const (
-	statusBlocked = "Blocked"
-	statusExpired = "Expired"
-	statusInvalid = "Invalid"
+	statusAccepted = "Accepted"
+	statusBlocked  = "Blocked"
+	statusExpired  = "Expired"
+	statusInvalid  = "Invalid"
 )
 
 // tag is a tag of the REST API.
@@ -38,6 +42,47 @@ const (
 	// noKey is the key of a tag that SteVe does not have yet.
 	noKey = 0
 )
+
+// matches reports whether SteVe sends info for the tag.
+func (row tag) matches(info tagInfo, now time.Time) bool {
+	expires, err := row.expires()
+
+	parent := ""
+	if row.ParentIDTag != nil {
+		parent = *row.ParentIDTag
+	}
+
+	return err == nil && row.Key != noKey &&
+		info.Status == row.status(expires, now) &&
+		strings.EqualFold(info.ParentIDTag, parent) &&
+		info.ExpiryDate.Equal(expires)
+}
+
+// expires returns the expiry date of the tag, or the zero time without one.
+func (row tag) expires() (time.Time, error) {
+	if row.ExpiryDate == nil {
+		return time.Time{}, nil
+	}
+
+	date, err := time.Parse(time.RFC3339, *row.ExpiryDate)
+	if err != nil {
+		return date, fmt.Errorf("read the expiry date: %w", err)
+	}
+
+	return date, nil
+}
+
+// status returns the status that SteVe calculates for the tag at the time now.
+func (row tag) status(expires, now time.Time) string {
+	switch {
+	case row.MaxTransactions == noTransaction:
+		return statusBlocked
+	case !expires.IsZero() && expires.Before(now):
+		return statusExpired
+	default:
+		return statusAccepted
+	}
+}
 
 func (row tag) path() string { return tagsPath + "/" + strconv.Itoa(row.Key) }
 

@@ -122,8 +122,8 @@ func signedCertificates(t *testing.T, text string) []*x509.Certificate {
 	return certificates
 }
 
-// signingRequest returns a key and the certificate signing request for it.
-func signingRequest(t *testing.T) (*ecdsa.PrivateKey, []byte) {
+// signingRequest returns a certificate signing request with a new key.
+func signingRequest(t *testing.T) []byte {
 	t.Helper()
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -133,6 +133,12 @@ func signingRequest(t *testing.T) (*ecdsa.PrivateKey, []byte) {
 
 	subject := pkix.Name{} //nolint:exhaustruct_v5 // defaults
 	subject.CommonName = stationName
+	// The domainComponent, which Go keeps only in the raw subject.
+	subject.ExtraNames = []pkix.AttributeTypeAndValue{{
+		//nolint:revive // the object identifier of RFC 4519, section 2.4
+		Type:  asn1.ObjectIdentifier{0, 9, 2342, 19200300, 100, 1, 25},
+		Value: "CPO",
+	}}
 
 	template := &x509.CertificateRequest{} //nolint:exhaustruct_v5 // defaults
 	template.Subject = subject
@@ -142,7 +148,7 @@ func signingRequest(t *testing.T) (*ecdsa.PrivateKey, []byte) {
 		t.Fatal(err)
 	}
 
-	return key, signing
+	return signing
 }
 
 // The provider signs the V2G certificate of a station (A02). Its chain ends at
@@ -154,7 +160,13 @@ func TestProviderEnrolls(t *testing.T) {
 	provider := made.contracts.Provider()
 	token := logIn(t, provider)
 
-	key, signing := signingRequest(t)
+	signing := signingRequest(t)
+
+	wanted, err := x509.ParseCertificateRequest(signing)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	issuer := enrolmentCA(t, provider, token, made.root)
 
 	for name, body := range map[string]string{
@@ -171,7 +183,7 @@ func TestProviderEnrolls(t *testing.T) {
 			}
 
 			checkLeaf(
-				t, made, signedCertificates(t, text)[first], issuer, key)
+				t, made, signedCertificates(t, text)[first], issuer, wanted)
 		})
 	}
 }
@@ -198,16 +210,17 @@ func enrolmentCA(
 // certificate.
 func checkLeaf(
 	t *testing.T, made issued, leaf, issuer *x509.Certificate,
-	key *ecdsa.PrivateKey,
+	wanted *x509.CertificateRequest,
 ) {
 	t.Helper()
 
-	if !key.PublicKey.Equal(leaf.PublicKey) {
+	if !bytes.Equal(
+		leaf.RawSubjectPublicKeyInfo, wanted.RawSubjectPublicKeyInfo) {
 		t.Error("the certificate has another key")
 	}
 
-	if leaf.Subject.CommonName != stationName {
-		t.Errorf("subject = %s, want %s", leaf.Subject, stationName)
+	if !bytes.Equal(leaf.RawSubject, wanted.RawSubject) {
+		t.Errorf("subject = %s, want %s", leaf.Subject, wanted.Subject)
 	}
 
 	err := leaf.CheckSignatureFrom(issuer)
@@ -336,7 +349,7 @@ func TestProviderOfEVtivity(t *testing.T) {
 
 	provider := newIssued(t).contracts.Provider()
 	token := logIn(t, provider)
-	_, signing := signingRequest(t)
+	signing := signingRequest(t)
 	exi := base64.StdEncoding.EncodeToString([]byte(updateRequest))
 
 	for _, test := range []struct{ method, path, body, want string }{

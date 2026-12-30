@@ -129,10 +129,17 @@ func TestNotSupported(t *testing.T) {
 	}
 	target := newTarget(t, csms)
 	secret := password
+	serial, organization := station(nil), station(nil)
+	serial.SerialNumber = "1"
+	organization.OrganizationName = "EVcore"
 
 	for name, err := range map[string]error{
 		"password": target.RegisterStation(
 			t.Context(), stationID, station(&secret)),
+		"serial number": target.RegisterStation(
+			t.Context(), stationID, serial),
+		"organization": target.RegisterStation(
+			t.Context(), stationID, organization),
 		"group": target.ProvisionIDToken(t.Context(), idToken, token("G")),
 	} {
 		if !errors.Is(err, control.ErrNotSupported) || csms.request != "" {
@@ -183,11 +190,25 @@ func TestCSMSUnavailable(t *testing.T) {
 func TestNewInvalid(t *testing.T) {
 	t.Parallel()
 
-	_, err := template.New(template.Config{
-		HTTPClient: http.DefaultClient, CommandDone: nil, APIURL: "csms",
-		APIKey: "",
-	})
-	if !errors.Is(err, template.ErrConfig) {
-		t.Errorf("New = %v, want ErrConfig", err)
+	done := func(string, string, error) {}
+
+	for name, cfg := range map[string]template.Config{
+		"no absolute URL": {
+			HTTPClient: http.DefaultClient, CommandDone: done, APIURL: "csms",
+			APIKey: "",
+		},
+		"no HTTPClient": {
+			HTTPClient: nil, CommandDone: done, APIURL: "http://csms",
+			APIKey: "",
+		},
+		"no CommandDone": {
+			HTTPClient: http.DefaultClient, CommandDone: nil,
+			APIURL: "http://csms", APIKey: "",
+		},
+	} {
+		_, err := template.New(cfg)
+		if !errors.Is(err, template.ErrConfig) {
+			t.Errorf("%s: New = %v, want ErrConfig", name, err)
+		}
 	}
 }

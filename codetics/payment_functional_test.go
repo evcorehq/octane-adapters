@@ -88,8 +88,11 @@ func TestFaultyQRCode(t *testing.T) {
 	t.Parallel()
 
 	for status, want := range map[int]error{
-		http.StatusBadRequest: nil,
-		http.StatusOK:         control.ErrCSMSRefused,
+		http.StatusBadRequest:          nil,
+		http.StatusOK:                  control.ErrCSMSRefused,
+		http.StatusUnauthorized:        control.ErrCSMSRefused,
+		http.StatusInternalServerError: control.ErrCSMSRefused,
+		http.StatusBadGateway:          control.ErrCSMSRefused,
 	} {
 		csms := new(fakeCSMS)
 		csms.answers = map[string]int{validateCode: status}
@@ -99,5 +102,25 @@ func TestFaultyQRCode(t *testing.T) {
 		if !errors.Is(err, want) {
 			t.Errorf("status %d: error = %v, want %v", status, err, want)
 		}
+	}
+}
+
+// The CSMS must be able to read the address, so that it checks the password.
+func TestFaultyQRCodeAddress(t *testing.T) {
+	t.Parallel()
+
+	csms := new(fakeCSMS)
+	csms.answers = map[string]int{validateCode: http.StatusBadRequest}
+
+	err := newTarget(t, csms, nil).ScanQRCode(
+		t.Context(), stationID, scan(control.QRCodeFaultWrongTOTP))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const want = validateCode +
+		` {"url":"https://csms/qr/CP%2001/1?totp=wrong-00"}`
+	if csms.requests[first] != want {
+		t.Errorf("request = %s, want %s", csms.requests[first], want)
 	}
 }

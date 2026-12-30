@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -43,6 +44,8 @@ const (
 
 	login        = "POST /v1/auth/login"
 	listStations = "GET /v1/stations"
+	// firstStation is the start of the list with one station.
+	firstStation = `{"data":[{"id":"sta_1","stationId":"CP01",`
 	postStation  = "POST /v1/stations"
 	patchStation = "PATCH /v1/stations/sta_1"
 	unblock      = "POST /v1/stations/sta_1/unblock"
@@ -56,6 +59,9 @@ const (
 	postDriver   = "POST /v1/drivers"
 	reset16      = "POST /v1/ocpp/commands/v16/Reset"
 	reset21      = "POST /v1/ocpp/commands/v21/Reset"
+
+	setVariables   = "SetVariables"
+	setVariables21 = "POST /v1/ocpp/commands/v21/SetVariables"
 
 	session    = `{"token":"jwt"}`
 	noRows     = `{"data":[],"total":0}`
@@ -197,19 +203,22 @@ func token(status, kind string) control.IDToken {
 func TestNewInvalid(t *testing.T) {
 	t.Parallel()
 
-	for _, cfg := range []evtivity.Config{
-		{
-			HTTPClient: http.DefaultClient, CommandDone: nil,
-			APIURL: "api:7102", Email: operator, Password: secret,
-		},
-		{
-			HTTPClient: http.DefaultClient, CommandDone: nil,
-			APIURL: "http://api:7102", Email: operator, Password: "",
-		},
+	for name, change := range map[string]func(*evtivity.Config){
+		"URL":         func(cfg *evtivity.Config) { cfg.APIURL = "api:7102" },
+		"Password":    func(cfg *evtivity.Config) { cfg.Password = "" },
+		"HTTPClient":  func(cfg *evtivity.Config) { cfg.HTTPClient = nil },
+		"CommandDone": func(cfg *evtivity.Config) { cfg.CommandDone = nil },
 	} {
+		cfg := evtivity.Config{
+			HTTPClient:  http.DefaultClient,
+			CommandDone: func(string, string, error) {},
+			APIURL:      "http://api:7102", Email: operator, Password: secret,
+		}
+		change(&cfg)
+
 		_, err := evtivity.New(cfg)
 		if !errors.Is(err, evtivity.ErrConfig) {
-			t.Errorf("New(%q) = %v, want ErrConfig", cfg.APIURL, err)
+			t.Errorf(wrongError, name, err, evtivity.ErrConfig)
 		}
 	}
 }
@@ -478,7 +487,7 @@ func TestSendSecurityCommand(t *testing.T) {
 		change      = "ChangeConfiguration"
 	)
 
-	online := ok(`{"data":[{"id":"sta_1","stationId":"CP01",` +
+	online := ok(firstStation +
 		`"ocppProtocol":"ocpp1.6","isOnline":true}]}`)
 
 	for name, test := range map[string]struct {
@@ -548,12 +557,12 @@ func TestSendPasswordVariable(t *testing.T) {
 		password + "," + password: command,
 	} {
 		target, csms := newTarget(t, map[string]answer{
-			listStations: ok(`{"data":[{"id":"sta_1","stationId":"CP01",` +
+			listStations: ok(firstStation +
 				`"ocppProtocol":"ocpp2.1","isOnline":true}]}`),
 			setPassword: ok(stored), command: ok(stored),
 		})
 
-		err := target.SendCommand(t.Context(), stationID, "SetVariables",
+		err := target.SendCommand(t.Context(), stationID, setVariables,
 			json.RawMessage(`{"setVariableData":[`+variables+`]}`))
 		if err != nil {
 			t.Fatal(err)
@@ -735,4 +744,70 @@ func TestCSMSUnavailable(t *testing.T) {
 	if !errors.Is(err, control.ErrCSMSUnavailable) {
 		t.Errorf("error = %v, want ErrCSMSUnavailable", err)
 	}
+}
+
+// The API for the password has no place for the other fields of a variable.
+func TestSendPasswordVariableFields(t *testing.T) {
+	t.Parallel()
+
+	const (
+		//nolint:gosec // a path
+		setPassword = "POST /v1/stations/sta_1/credentials"
+		variable    = `{"setVariableData":[{"attributeValue":"ab",` +
+			`"component":{"name":"SecurityCtrlr"%s},` +
+			`"variable":{"name":"BasicAuthPassword"}%s}]}`
+	)
+
+	for name, test := range map[string]struct {
+		want                 error
+		component, attribute string
+	}{
+		"no type":   {nil, "", ""},
+		"actual":    {nil, "", `,"attributeType":"Actual"`},
+		"target":    {control.ErrNotSupported, "", `,"attributeType":"Target"`},
+		"component": {control.ErrNotSupported, `,"instance":"X"`, ""},
+	} {
+		target, csms := newTarget(t, map[string]answer{
+			listStations: ok(firstStation +
+				`"ocppProtocol":"ocpp2.0.1","isOnline":true}]}`),
+			setPassword: ok(stored),
+		})
+
+		err := target.SendCommand(t.Context(), stationID, setVariables,
+			json.RawMessage(
+				fmt.Sprintf(variable, test.component, test.attribute)))
+		if !errors.Is(err, test.want) {
+			t.Errorf(wrongError, name, err, test.want)
+		}
+
+		if test.want != nil {
+			csms.check(t, listStations)
+
+			continue
+		}
+
+		csms.check(t, listStations, setPassword)
+		csms.checkBody(t, setPassword, `{"password":"ab"}`)
+	}
+}
+
+// The fields of another variable are a matter for the station.
+func TestSendOtherVariable(t *testing.T) {
+	t.Parallel()
+
+	target, csms := newTarget(t, map[string]answer{
+		listStations: ok(firstStation +
+			`"ocppProtocol":"ocpp2.0.1","isOnline":true}]}`),
+		setVariables21: ok(stored),
+	})
+
+	err := target.SendCommand(t.Context(), stationID, setVariables,
+		json.RawMessage(`{"setVariableData":[{"attributeValue":7,
+			"attributeType":42,"component":{"name":"AlignedDataCtrlr"},
+			"variable":{"name":"Interval"}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	csms.check(t, listStations, setVariables21)
 }

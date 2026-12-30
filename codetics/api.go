@@ -24,6 +24,10 @@ const (
 // wire, so for a command it is no error.
 var errStationAnswer = errors.New("the station did not accept the command")
 
+// errInvalidRequest says that the CSMS refused a request for what is in it, and
+// did nothing.
+var errInvalidRequest = errors.New("the request is not valid for the CSMS")
+
 // send sends body as JSON, or nothing when it is nil, and turns the answer of
 // the CSMS into an error of package control. When answer is not nil, it gets
 // the JSON of the answer.
@@ -114,6 +118,11 @@ func statusError(status int, request string, answer []byte) error {
 	case status == http.StatusBadGateway, status == http.StatusGatewayTimeout:
 		return fmt.Errorf("%w: %w: %s: HTTP %d: %s", control.ErrCSMSRefused,
 			errStationAnswer, request, status, answer)
+	case status >= http.StatusBadRequest &&
+		status < http.StatusInternalServerError &&
+		status != http.StatusUnauthorized && status != http.StatusForbidden:
+		return fmt.Errorf("%w: %w: %s: HTTP %d: %s", control.ErrCSMSRefused,
+			errInvalidRequest, request, status, answer)
 	default:
 		return fmt.Errorf("%w: %s: HTTP %d: %s",
 			control.ErrCSMSRefused, request, status, answer)

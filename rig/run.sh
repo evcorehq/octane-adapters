@@ -38,7 +38,7 @@ RIG_USER="$(id -u):$(id -g)"
 export OCTANE_COMMIT RIG_USER
 
 stop() {
-  "${compose[@]}" --profile stories logs --no-color >"${RIG_RESULTS}/compose.log" 2>&1 || true
+  "${compose[@]}" --profile stories logs --no-color >"${RIG_RESULTS}/compose${RIG_VERSION:+-${RIG_VERSION}}.log" 2>&1 || true
   if [[ "${RIG_KEEP:-0}" != 1 ]]; then
     "${compose[@]}" --profile stories down --volumes --remove-orphans >/dev/null 2>&1 || true
   fi
@@ -96,7 +96,8 @@ case "${mode}" in
     done
     # Wait for all of them, also after one failed: each stops its own servers.
     failed=0
-    for pid in "${pids[@]}"; do
+    # Bash 3.2 of macOS stops at "${pids[@]}" when the list is empty.
+    for pid in ${pids[@]+"${pids[@]}"}; do
       wait "${pid}" || failed=$?
     done
     if ((failed)); then

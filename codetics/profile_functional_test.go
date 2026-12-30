@@ -4,11 +4,13 @@ package codetics_test
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"testing"
 
 	"github.com/evcorehq/octaneadapters/codetics"
+	"github.com/evcorehq/octaneadapters/control"
 )
 
 const (
@@ -26,6 +28,8 @@ const (
 	noUpdateID  = `{"scheduleUpdate":{"limit":8}}`
 	setNowhere  = `{"chargingProfile":{"id":7}}`
 	clearMixed  = `{"id":7,"chargingProfileCriteria":{}}`
+	clearTwice  = `{"evseId":2,"chargingProfileCriteria":{"stackLevel":1}}`
+	clearInner  = `{"chargingProfileCriteria":{"id":7}}`
 )
 
 // raw returns the request that sends a payload as it is.
@@ -66,6 +70,12 @@ func TestProfileCommands(t *testing.T) {
 		},
 		"clear of two versions": {
 			clearAction, clearMixed, raw(clearAction, clearMixed),
+		},
+		"clear of an EVSE next to criteria": {
+			clearAction, clearTwice, raw(clearAction, clearTwice),
+		},
+		"clear of an id in the criteria": {
+			clearAction, clearInner, raw(clearAction, clearInner),
 		},
 		"update without an id": {
 			updateAction, noUpdateID, raw(updateAction, noUpdateID),
@@ -116,5 +126,26 @@ func TestProfileCommandsRefused(t *testing.T) {
 					err, csms.requests, want)
 			}
 		})
+	}
+}
+
+// After these answers the station may have the command already, or the CSMS
+// takes no command at all. So the adapter does not send it again.
+func TestProfileCommandsFailed(t *testing.T) {
+	t.Parallel()
+
+	for _, status := range []int{
+		http.StatusUnauthorized, http.StatusInternalServerError,
+	} {
+		csms := new(fakeCSMS)
+		csms.answers = map[string]int{profilesURL: status}
+
+		err := newTarget(t, csms, nil).SendCommand(t.Context(), stationID,
+			setAction, json.RawMessage(set21))
+		if !errors.Is(err, control.ErrCSMSRefused) ||
+			!slices.Equal(csms.requests, []string{installed}) {
+			t.Errorf("status %d: error %v, requests %q",
+				status, err, csms.requests)
+		}
 	}
 }

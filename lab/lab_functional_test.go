@@ -181,10 +181,19 @@ func askStatus(
 		t.Fatalf("serial number = %s, want hexadecimal", data.SerialNumber)
 	}
 
-	hash := make([]byte, crypto.SHA256.Size())
+	return askWith(t, made, serial, crypto.SHA256)
+}
+
+// askWith asks for a status with hashes of an algorithm.
+func askWith(
+	t *testing.T, made issued, serial *big.Int, algorithm crypto.Hash,
+) *ocsp.Response {
+	t.Helper()
+
+	hash := make([]byte, algorithm.Size())
 
 	question, err := (&ocsp.Request{
-		HashAlgorithm: crypto.SHA256, IssuerNameHash: hash,
+		HashAlgorithm: algorithm, IssuerNameHash: hash,
 		IssuerKeyHash: hash, SerialNumber: serial,
 	}).Marshal()
 	if err != nil {
@@ -204,6 +213,21 @@ func askStatus(
 	}
 
 	return answer
+}
+
+// A client looks for its question in the response, so the response has the hash
+// algorithm of the request (RFC 6960, section 4.1.1, CertID).
+func TestResponderHashAlgorithm(t *testing.T) {
+	t.Parallel()
+
+	for _, algorithm := range []crypto.Hash{
+		crypto.SHA1, crypto.SHA256, crypto.SHA384,
+	} {
+		got := askWith(t, newIssued(t), big.NewInt(rootSerial), algorithm)
+		if got.IssuerHash != algorithm {
+			t.Errorf("hash = %v, want %v", got.IssuerHash, algorithm)
+		}
+	}
 }
 
 // Only the valid contract has a serial number whose first bit is set. DER puts

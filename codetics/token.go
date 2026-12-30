@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 // anyType is the type of a token that has none in OCPP 1.6.
@@ -77,7 +78,7 @@ func (t *Target) addAccount(
 ) error {
 	var driver account
 
-	err := decodeKnown(content, &driver)
+	err := csms.DecodeKnown(content, &driver)
 	if err != nil {
 		return fmt.Errorf("account of a driver: %w", err)
 	}

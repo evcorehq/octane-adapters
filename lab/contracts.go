@@ -243,11 +243,14 @@ func (c *Contracts) issue(
 		return certificate{}, fmt.Errorf("lab: make a key: %w", err)
 	}
 
-	subject := pkix.Name{ //nolint:exhaustruct_v5 // defaults
-		CommonName: name, Organization: c.root.Subject.Organization,
+	request := &x509.CertificateRequest{ //nolint:exhaustruct_v5 // defaults
+		Subject: pkix.Name{ //nolint:exhaustruct_v5 // defaults
+			CommonName: name, Organization: c.root.Subject.Organization,
+		},
+		PublicKey: &key.PublicKey,
 	}
 
-	signed, err := c.sign(subject, &key.PublicKey, lead, issuer)
+	signed, err := c.sign(request, lead, issuer)
 	if err != nil {
 		return certificate{}, err
 	}
@@ -267,11 +270,10 @@ func (c *Contracts) know(signed *x509.Certificate, issuer *certificate) {
 	}
 }
 
-// sign makes a certificate for a public key: one that issuer signs, or, with a
-// nil issuer, a sub CA that the root signs.
+// sign makes a certificate for the name and the public key of a request: one
+// that issuer signs, or, with a nil issuer, a sub CA that the root signs.
 func (c *Contracts) sign(
-	subject pkix.Name,
-	key crypto.PublicKey,
+	request *x509.CertificateRequest,
 	lead int64,
 	issuer *certificate,
 ) (*x509.Certificate, error) {
@@ -284,8 +286,11 @@ func (c *Contracts) sign(
 	serial.Or(serial, new(big.Int).Lsh(big.NewInt(lead), serialBits))
 
 	template := &x509.Certificate{ //nolint:exhaustruct_v5 // defaults
-		SerialNumber:          serial,
-		Subject:               subject,
+		SerialNumber: serial,
+		Subject:      request.Subject,
+		// Subject leaves out the attributes that Go does not know, such as the
+		// domainComponent.
+		RawSubject:            request.RawSubject,
 		NotBefore:             time.Now().Add(-clockSkew),
 		NotAfter:              time.Now().Add(certificateLifetime),
 		KeyUsage:              x509.KeyUsageDigitalSignature,
@@ -302,14 +307,16 @@ func (c *Contracts) sign(
 	}
 
 	encoded, err := x509.CreateCertificate(
-		rand.Reader, template, parent, key, signer)
+		rand.Reader, template, parent, request.PublicKey, signer)
 	if err != nil {
-		return nil, fmt.Errorf("lab: sign %s: %w", subject.CommonName, err)
+		return nil, fmt.Errorf(
+			"lab: sign %s: %w", request.Subject.CommonName, err)
 	}
 
 	signed, err := x509.ParseCertificate(encoded)
 	if err != nil {
-		return nil, fmt.Errorf("lab: read %s: %w", subject.CommonName, err)
+		return nil, fmt.Errorf(
+			"lab: read %s: %w", request.Subject.CommonName, err)
 	}
 
 	return signed, nil
