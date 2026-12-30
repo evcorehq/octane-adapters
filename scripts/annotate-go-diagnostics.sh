@@ -11,6 +11,14 @@ encode() {
   printf '%s' "${value}"
 }
 
+# encode_file also encodes a comma, because it separates the properties of an
+# annotation. The patterns below let no colon into a file name.
+encode_file() {
+  local value
+  value="$(encode "$1")"
+  printf '%s' "${value//,/%2C}"
+}
+
 # read fails for a last line without a line break, but it still fills raw.
 while IFS= read -r raw || [[ -n "${raw}" ]]; do
   if [[ -z "${raw}" ]]; then
@@ -22,7 +30,7 @@ while IFS= read -r raw || [[ -n "${raw}" ]]; do
 
   # The column is optional.
   if [[ "${raw}" =~ ^([^:]+):([0-9]+):(([0-9]+):)?[[:space:]](.*)$ ]]; then
-    place="file=$(encode "${BASH_REMATCH[1]}"),line=${BASH_REMATCH[2]}"
+    place="file=$(encode_file "${BASH_REMATCH[1]}"),line=${BASH_REMATCH[2]}"
     column="${BASH_REMATCH[4]:+,col=${BASH_REMATCH[4]}}"
     message="$(encode "${BASH_REMATCH[5]}")"
     echo "::${level} ${place}${column}::${message}"
