@@ -88,18 +88,13 @@ func targetWith(
 	return target
 }
 
-// closedTarget returns a Target whose CitrineOS cannot be reached.
+// closedTarget returns a Target with the default settings, whose CitrineOS
+// cannot be reached. Port 1 is closed. A port of a stopped test server is not
+// safe: the server of another test can get it.
 func closedTarget(t *testing.T) *citrineos.Target {
 	t.Helper()
 
-	srv := httptest.NewServer(http.NotFoundHandler())
-	srv.Close()
-
-	return plainTarget(t, srv.URL)
-}
-
-func plainTarget(t *testing.T, base string) *citrineos.Target {
-	t.Helper()
+	const base = "http://127.0.0.1:1"
 
 	target, err := citrineos.New(citrineos.Config{
 		HTTPClient:         nil,
@@ -487,8 +482,8 @@ func TestTokenRefused(t *testing.T) {
 		srv := httptest.NewServer(answer)
 		t.Cleanup(srv.Close)
 
-		err := plainTarget(t, srv.URL).SendCommand(t.Context(), stationID,
-			actionReset, json.RawMessage(payloadReset))
+		err := targetWith(t, srv.Client(), srv.URL).SendCommand(t.Context(),
+			stationID, actionReset, json.RawMessage(payloadReset))
 		if !errors.Is(err, control.ErrCSMSRefused) {
 			t.Errorf(refusedFmt, name, err)
 		}

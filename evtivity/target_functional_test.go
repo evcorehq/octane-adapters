@@ -159,14 +159,20 @@ func newTarget(
 	server := httptest.NewServer(csms)
 	t.Cleanup(server.Close)
 
-	return targetAt(t, server.URL+"/"), csms
+	return targetAt(t, server.Client(), server.URL+"/"), csms
 }
 
-func targetAt(t *testing.T, address string) *evtivity.Target {
+// targetAt takes the client of the test server. A test server that stops closes
+// the connections of http.DefaultClient, also the ones of a parallel test.
+func targetAt(
+	t *testing.T,
+	client *http.Client,
+	address string,
+) *evtivity.Target {
 	t.Helper()
 
 	target, err := evtivity.New(evtivity.Config{
-		HTTPClient:  http.DefaultClient,
+		HTTPClient:  client,
 		CommandDone: func(string, string, error) {},
 		APIURL:      address, Email: operator, Password: secret,
 	})
@@ -756,7 +762,7 @@ func TestRefusedSteps(t *testing.T) {
 func TestCSMSUnavailable(t *testing.T) {
 	t.Parallel()
 
-	target := targetAt(t, "http://127.0.0.1:1")
+	target := targetAt(t, http.DefaultClient, "http://127.0.0.1:1")
 
 	err := target.RegisterStation(t.Context(), stationID,
 		station(control.Version16, noProfile, nil))

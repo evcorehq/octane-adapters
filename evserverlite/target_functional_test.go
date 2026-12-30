@@ -548,10 +548,7 @@ func TestTarget_SignInAgain(t *testing.T) {
 func TestTarget_CSMSUnavailable(t *testing.T) {
 	t.Parallel()
 
-	server := httptest.NewServer(http.NotFoundHandler())
-	server.Close()
-
-	target, err := evserverlite.New(config(server.URL))
+	target, err := evserverlite.New(config("http://127.0.0.1:1"))
 	if err != nil {
 		t.Fatal(err)
 	}

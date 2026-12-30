@@ -8,6 +8,12 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+## [v0.6.0] - 2026-12-30
+
+Use this version with Octane v0.6.0 or later. The adapters refuse the id tokens and
+commands of an older Octane. An adapter of v0.5.0 refuses the id tokens of Octane
+v0.6.0.
+
 ### Features
 
 - **Breaking:** an id token names its OCPP version, and the control contract checks

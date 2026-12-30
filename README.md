@@ -8,7 +8,7 @@
 `octaneadapters` holds the control adapters that let Octane test a CSMS,
 and the SDK to write one.
 
-> **Status:** v0.5.0. It has [adapters for nine CSMSs](#adapters), and the `lab`
+> **Status:** v0.6.0. It has [adapters for nine CSMSs](#adapters), and the `lab`
 > for the stories that need more than a CSMS. The Go API can change in any minor
 > release until v1.0.0.
 > [CHANGELOG.md](CHANGELOG.md) lists each change.
