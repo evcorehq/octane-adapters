@@ -132,7 +132,7 @@ all stories that count. A CSMS that speaks only OCPP 1.6 reaches 212 at most.
 | OpenCPO Core | 139 | 64/79 | 0/226 | - |
 | nano-csms | 123 | 60/79 | - | - |
 
-Measured on 2026-12-29 with the setup above. Five things differ from a run of
+Measured on 2026-12-29 with the setup above. Six things differ from a run of
 `rig/run.sh` today:
 
 - The machine could not build images, so these were put together from the same
@@ -147,6 +147,10 @@ Measured on 2026-12-29 with the setup above. Five things differ from a run of
 - The story `transaction_remotestop_rejected` changed after these runs, so only
   that story ran again, three times on each CSMS. They all pass it.
 - The three runs of a CSMS ran at the same time (`RIG_PARALLEL=1`).
+- The adapter of EV Supervision Lite converted the password of OCPP 1.6 once more,
+  which hid a fault of the server. A new run loses two more stories,
+  `station_basicauth_accepted` and `station_tls_accepted`: the server compares
+  the hexadecimal digits of the password, not the bytes that they stand for.
 
 The lists below say what each lost story is about. When nothing else is said, the
 reason is in the CSMS.

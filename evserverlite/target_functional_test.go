@@ -294,15 +294,16 @@ func TestTarget_RegisterStation_Known(t *testing.T) {
 	checkError(t, "kept", err, control.ErrCSMSRefused)
 }
 
-// The server makes the password itself.
+// The server makes the password itself: 20 bytes in hexadecimal digits. OCPP
+// 1.6 has these digits in AuthorizationKey, and OCPP 2.0.1 has them as a text.
 func TestTarget_RegisterStationPassword(t *testing.T) {
 	t.Parallel()
 
-	for version, want := range map[string]string{
-		control.Version16: "6d616465", control.Version201: "made",
-	} {
+	const made = "000102030405060708090a0b0c0d0e0f10111213"
+
+	for _, version := range []string{control.Version16, control.Version201} {
 		fake := newServer(map[string]reply{
-			create: {body: `{"secret":"made"}`, status: http.StatusOK},
+			create: {body: `{"secret":"` + made + `"}`, status: http.StatusOK},
 		})
 		password := "of the story"
 		secured := station(version)
@@ -313,8 +314,8 @@ func TestTarget_RegisterStationPassword(t *testing.T) {
 			t.Context(), stationID, secured)
 		checkError(t, version, err, nil)
 
-		if got != want {
-			t.Errorf("password for %s = %q, want %q", version, got, want)
+		if got != made {
+			t.Errorf("password for %s = %q, want %q", version, got, made)
 		}
 
 		if last := fake.calls[len(fake.calls)-once]; last != setSecurity+
