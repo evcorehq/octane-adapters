@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/testutil"
 )
 
 // FuzzPayloads sends any payload with each command whose payload the adapter
@@ -37,8 +38,10 @@ func checkPayload(t *testing.T, payload string) {
 		t.Skip("the control contract takes only JSON")
 	}
 
-	fake, target := registered(t)
+	fake := newFake()
 	fake.tags[firstKey] = groupTag()
+	target := registeredWith(t,
+		config(t, testutil.Client(fake), testutil.CSMSURL))
 
 	for _, action := range []string{
 		localList, setProfile, remoteStart, deleteCertificate,

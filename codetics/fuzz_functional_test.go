@@ -5,6 +5,8 @@ package codetics_test
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/evcorehq/octaneadapters/internal/testutil"
 )
 
 // FuzzProfileCommands sends any payload with each command for charging
@@ -28,7 +30,7 @@ func checkProfileCommands(t *testing.T, payload string) {
 	}
 
 	csms := new(fakeCSMS)
-	target := newTarget(t, csms, nil)
+	target := targetAt(t, testutil.Client(csms), testutil.CSMSURL, nil)
 	actions := []string{setAction, clearAction, updateAction}
 
 	for _, action := range actions {

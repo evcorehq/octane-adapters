@@ -314,19 +314,28 @@ func writeJSON(writer http.ResponseWriter, value any) {
 func start(t *testing.T) (*fakeSteve, steve.Config) {
 	t.Helper()
 
-	fake := &fakeSteve{
+	fake := newFake()
+	server := httptest.NewServer(fake)
+	t.Cleanup(server.Close)
+
+	return fake, config(t, server.Client(), server.URL)
+}
+
+func newFake() *fakeSteve {
+	return &fakeSteve{
 		stations: map[int]url.Values{}, tags: map[int]map[string]any{},
 		profiles: nil, installed: "",
 		commands: map[string]map[string]any{}, answer: "", hold: nil,
 		signIns: none, signedIn: false, status: none,
 		mu: sync.Mutex{},
 	}
+}
 
-	server := httptest.NewServer(fake)
-	t.Cleanup(server.Close)
+func config(t *testing.T, client *http.Client, address string) steve.Config {
+	t.Helper()
 
-	return fake, steve.Config{
-		HTTPClient: server.Client(), URL: server.URL + "/steve/",
+	return steve.Config{
+		HTTPClient: client, URL: address + "/steve/",
 		User: user, Password: password, APIPassword: apiPassword,
 		CommandDone: func(_, _ string, err error) {
 			t.Errorf("a command outlived its call: %v", err)
@@ -349,6 +358,13 @@ func registered(t *testing.T) (*fakeSteve, *steve.Target) {
 	t.Helper()
 
 	fake, cfg := start(t)
+
+	return fake, registeredWith(t, cfg)
+}
+
+func registeredWith(t *testing.T, cfg steve.Config) *steve.Target {
+	t.Helper()
+
 	target := newTarget(t, cfg)
 
 	err := target.RegisterStation(
@@ -357,7 +373,7 @@ func registered(t *testing.T) (*fakeSteve, *steve.Target) {
 		t.Fatal(err)
 	}
 
-	return fake, target
+	return target
 }
 
 func TestNew_Config(t *testing.T) {

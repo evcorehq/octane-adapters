@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/testutil"
 )
 
 // FuzzSetVariables sends any payload of SetVariables. A payload that the
@@ -42,11 +43,12 @@ func checkSetVariables(t *testing.T, payload string) {
 	//nolint:gosec // a path
 	const setPassword = "POST /v1/stations/sta_1/credentials"
 
-	target, csms := newTarget(t, map[string]answer{
+	csms := newFake(map[string]answer{
 		listStations: ok(firstStation +
 			`"ocppProtocol":"ocpp2.0.1","isOnline":true}]}`),
 		setPassword: ok(stored), setVariables21: ok(stored),
 	})
+	target := targetAt(t, testutil.Client(csms), testutil.CSMSURL)
 
 	err := target.SendCommand(t.Context(), stationID, setVariables,
 		json.RawMessage(payload))

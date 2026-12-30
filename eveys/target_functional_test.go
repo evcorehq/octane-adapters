@@ -50,21 +50,35 @@ func newTarget(
 ) *eveys.Target {
 	t.Helper()
 
-	server := httptest.NewServer(http.HandlerFunc(
-		func(writer http.ResponseWriter, req *http.Request) {
-			if req.Method == http.MethodDelete &&
-				strings.Contains(req.URL.Path, stationID) {
-				writer.WriteHeader(http.StatusNotFound)
-
-				return
-			}
-
-			handler(writer, req)
-		}))
+	server := httptest.NewServer(gateway(handler))
 	t.Cleanup(server.Close)
 
+	return targetAt(t, server.Client(), server.URL+"/", done)
+}
+
+func gateway(handler http.HandlerFunc) http.HandlerFunc {
+	return func(writer http.ResponseWriter, req *http.Request) {
+		if req.Method == http.MethodDelete &&
+			strings.Contains(req.URL.Path, stationID) {
+			writer.WriteHeader(http.StatusNotFound)
+
+			return
+		}
+
+		handler(writer, req)
+	}
+}
+
+func targetAt(
+	t *testing.T,
+	client *http.Client,
+	address string,
+	done func(station, action string, err error),
+) *eveys.Target {
+	t.Helper()
+
 	target, err := eveys.New(eveys.Config{
-		HTTPClient: server.Client(), CommandDone: done, URL: server.URL + "/",
+		HTTPClient: client, CommandDone: done, URL: address,
 		Token: restToken, BackendToken: backendToken,
 	})
 	if err != nil {

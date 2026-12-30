@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"github.com/evcorehq/octaneadapters/internal/testutil"
 )
 
 // FuzzCommandAnswer gives the adapter any answer of the gateway to a command.
@@ -19,10 +21,11 @@ func FuzzCommandAnswer(f *testing.F) {
 	}
 
 	f.Fuzz(func(t *testing.T, answer string) {
-		target := newTarget(t,
+		client := testutil.Client(gateway(
 			func(writer http.ResponseWriter, _ *http.Request) {
 				_, _ = io.WriteString(writer, answer)
-			}, noCommand(t))
+			}))
+		target := targetAt(t, client, testutil.CSMSURL, noCommand(t))
 
 		err := target.SendCommand(t.Context(), stationID, resetAction,
 			json.RawMessage(softReset))

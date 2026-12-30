@@ -158,6 +158,12 @@ Plain `go test ./...` runs every target once over its seeds and over any
 crasher saved in `testdata/fuzz/`. Commit each crasher file: it becomes a
 permanent regression test.
 
+A fuzz target makes thousands of requests in a second, so it opens no
+connection: `testutil.Client` gives each request to the fake CSMS in memory.
+Give `FUZZ_TIME` as a number of inputs, such as `50000x`. With a time, such as
+`10s`, Go can fail with "context deadline exceeded" although no input failed
+([Go issue 75804](https://github.com/golang/go/issues/75804)).
+
 ### 7.2 Race
 
 Race is a mode, not a file or a tag: every level runs under `-race`. Shared
@@ -208,7 +214,7 @@ query-count test. It starts with the first such invariant or listing.
 | `make test-integration` | `TESTDB_REQUIRE_DOCKER=1 go test -tags=integration ./...` | Required |
 | `make test-race` | `go test -race -count=1 ./...` | Optional |
 | `make test-coverage` | Every level once under `-race`, held to section 8 | Required |
-| `FUZZ_TIME=10s make test-fuzz` | Each fuzz target for `FUZZ_TIME` (default 5s) | No |
+| `FUZZ_TIME=50000x make test-fuzz` | Each fuzz target for `FUZZ_TIME` (default `20000x`, inputs) | No |
 | `make test-bench` | Benchmarks for `BENCH_TIME` (default 1s) | No |
 | `make test-e2e` | Octane stories (Octane and ocpp-conformance only) | Required |
 

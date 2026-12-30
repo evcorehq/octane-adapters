@@ -147,19 +147,23 @@ func newTarget(
 ) (*evtivity.Target, *fakeCSMS) {
 	t.Helper()
 
-	if _, set := answers[login]; !set {
-		answers[login] = ok(session)
-	}
-
-	csms := &fakeCSMS{
-		answers: answers, refusals: map[string]int{},
-		bodies: map[string]string{}, calls: nil,
-		mu: sync.Mutex{},
-	}
+	csms := newFake(answers)
 	server := httptest.NewServer(csms)
 	t.Cleanup(server.Close)
 
 	return targetAt(t, server.Client(), server.URL+"/"), csms
+}
+
+func newFake(answers map[string]answer) *fakeCSMS {
+	if _, set := answers[login]; !set {
+		answers[login] = ok(session)
+	}
+
+	return &fakeCSMS{
+		answers: answers, refusals: map[string]int{},
+		bodies: map[string]string{}, calls: nil,
+		mu: sync.Mutex{},
+	}
 }
 
 // targetAt takes the client of the test server. A test server that stops closes
