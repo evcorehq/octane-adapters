@@ -2,25 +2,20 @@ name: Security
 
 on:
   workflow_dispatch:
-  # Push runs only on main. Pull requests are covered by the pull_request
-  # event, so a push to a pull request branch does not start a second run.
-  push:
-    branches:
-      - main
-  pull_request:
+  # CI runs govulncheck on each pull request. This run finds a vulnerability
+  # that became known after the last change.
   schedule:
     - cron: "0 6 * * 0" # 06:00 UTC weekly (Sunday)
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
 
 permissions:
   contents: read
 
 jobs:
   govulncheck:
-    name: govulncheck
+    name: govulncheck + module verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,6 +30,9 @@ jobs:
 
       - name: Download modules
         run: go mod download
+
+      - name: Verify module content
+        run: go mod verify
 
       - name: Install govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@latest
