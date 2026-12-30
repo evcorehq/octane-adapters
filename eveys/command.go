@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 	"unicode"
 
 	"github.com/evcorehq/octaneadapters/control"
@@ -282,15 +281,15 @@ func snakeCase(value any) any {
 
 // snake returns a name of OCPP in snake case.
 func snake(name string) string {
-	var out strings.Builder
+	var out []rune
 
 	for _, char := range name {
 		if unicode.IsUpper(char) {
-			out.WriteByte('_')
+			out = append(out, '_')
 		}
 
-		out.WriteRune(unicode.ToLower(char))
+		out = append(out, unicode.ToLower(char))
 	}
 
-	return out.String()
+	return string(out)
 }
