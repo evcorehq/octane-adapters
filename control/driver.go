@@ -103,7 +103,8 @@ func (h *handler) scanQRCode(writer http.ResponseWriter, req *http.Request) {
 	writeResult(writer, http.StatusAccepted, err)
 }
 
-// checkQRCode checks the values of a QR code that are not numbers of the CSMS.
+// checkQRCode checks the EVSE and the fault of a QR code. Its limits go to the
+// [Target] as they are.
 func checkQRCode(code QRCode) error {
 	if code.EVSEID < minEVSEID {
 		return errEVSEID

@@ -58,7 +58,6 @@ func VATNumbers() http.Handler {
 			answer.Address = "Example Street 1\n10115 Berlin"
 		}
 
-		writer.Header().Set(headerType, typeJSON)
-		_ = json.NewEncoder(writer).Encode(answer)
+		writeJSON(writer, answer)
 	})
 }

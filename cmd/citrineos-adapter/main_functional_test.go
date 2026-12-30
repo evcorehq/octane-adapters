@@ -3,72 +3,16 @@
 package main
 
 import (
-	"context"
 	"log/slog"
-	"net/http"
-	"strings"
 	"testing"
-	"time"
-)
 
-const (
-	startTimeout = 5 * time.Second
-	oneResult    = 1
+	"github.com/evcorehq/octaneadapters/internal/testutil"
 )
-
-func env(values map[string]string) func(string) string {
-	return func(name string) string { return values[name] }
-}
 
 func TestRunServesAndStops(t *testing.T) {
 	t.Parallel()
 
-	ctx, cancel := context.WithCancel(t.Context())
-	ready := make(chan string, oneResult)
-	done := make(chan error, oneResult)
-	logger := slog.New(slog.DiscardHandler)
-	settings := env(map[string]string{
-		"CONTROL_LISTEN_ADDRESS": "127.0.0.1:0",
-		"CONTROL_TOKEN":          "secret",
-	})
-
-	go func() {
-		done <- run(ctx, settings, logger,
-			func(address string) { ready <- address })
-	}()
-
-	var addr string
-
-	select {
-	case addr = <-ready:
-	case <-time.After(startTimeout):
-		t.Fatal("run did not start")
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut,
-		"http://"+addr+"/v1/stations/CP01",
-		strings.NewReader(`{"ocppVersion":"1.6"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_ = resp.Body.Close()
-
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status = %d, want 401 without the token", resp.StatusCode)
-	}
-
-	cancel()
-
-	err = <-done
-	if err != nil {
-		t.Fatalf("run = %v, want nil after cancel", err)
-	}
+	testutil.CheckServesAndStops(t, run, nil)
 }
 
 func TestRunBadSettings(t *testing.T) {
@@ -82,7 +26,7 @@ func TestRunBadSettings(t *testing.T) {
 	}
 
 	for _, values := range bad {
-		err := run(t.Context(), env(values), logger, nil)
+		err := run(t.Context(), testutil.Env(values), logger, nil)
 		if err == nil {
 			t.Errorf("run(%v) = nil, want an error", values)
 		}

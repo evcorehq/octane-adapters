@@ -60,8 +60,24 @@ with the section names of Conventional Changelog. The project follows
 - `rig/run.sh <csms> score` prints its score with the Bash 3.2 of macOS. Before,
   it stopped after the last story, unless `RIG_PARALLEL=1` was set.
 
+### Code Refactoring
+
+- The adapters share the code for an HTTP exchange, for the account of a driver
+  and for the log of late commands in `internal/csms`. Their programs share one
+  test in `internal/testutil`.
+- The rig makes no `server.pem` and no `proxy.pem` any more. Nothing used them.
+
+### Documentation
+
+- The guides of the EVtivity and EV Supervision Lite adapters say that the
+  adapter ignores the interval of a BootNotification answer. The guides of SteVe
+  and nano-csms name the right limits of id tokens.
+
 ### Build System
 
+- `make format` runs the formatters of golangci-lint. It needs no gci, gofumpt,
+  golines or ripgrep any more.
+- CI runs the examples, `go mod verify` and the fuzz settings in one place each.
 - `make test-fuzz` fails when a package does not compile. Before, it left out the
   fuzz targets of that package and passed.
 - CI also shows the compile errors of `go vet` at their line in the pull request.

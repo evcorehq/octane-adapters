@@ -26,9 +26,7 @@ const (
 	// wrongPayload is the error for a payload that cannot be decoded.
 	wrongPayload = "decode the payload: %w"
 
-	// firstOnly is for the first match of a pattern, and rowNumber is the group
-	// with the number of a row in SteVe.
-	firstOnly = 1
+	// rowNumber is the group of a pattern with the number of a row in SteVe.
 	rowNumber = 1
 )
 
@@ -152,12 +150,13 @@ func (t *Target) addProfile(
 		return "", fmt.Errorf("find the charging profile: %w", err)
 	}
 
-	for _, link := range profileLink.FindAllStringSubmatch(list, firstOnly) {
-		return link[rowNumber], nil
+	link := profileLink.FindStringSubmatch(list)
+	if link == nil {
+		return "", fmt.Errorf("%w: the new charging profile is not in the list",
+			control.ErrCSMSRefused)
 	}
 
-	return "", fmt.Errorf("%w: the new charging profile is not in the list",
-		control.ErrCSMSRefused)
+	return link[rowNumber], nil
 }
 
 // setProfileBody is the body for SetChargingProfile.
@@ -281,13 +280,15 @@ func (t *Target) deleteCertificateBody(
 		return nil, fmt.Errorf("list the installed certificates: %w", err)
 	}
 
-	for _, row := range installedRow(wanted.Hash).FindAllStringSubmatch(
-		list, firstOnly) {
-		return map[string]any{
-			"installedCertificateId": json.Number(row[rowNumber]),
-		}, nil
+	row := installedRow(wanted.Hash).FindStringSubmatch(list)
+	if row == nil {
+		return nil, fmt.Errorf(
+			"%w: the station did not report this certificate",
+			control.ErrCSMSRefused,
+		)
 	}
 
-	return nil, fmt.Errorf("%w: the station did not report this certificate",
-		control.ErrCSMSRefused)
+	return map[string]any{
+		"installedCertificateId": json.Number(row[rowNumber]),
+	}, nil
 }

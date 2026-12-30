@@ -43,13 +43,14 @@ EVtivity sends commands of its own after a boot, such as SetVariables with its
 meter value interval, or GetBaseReport. No setting stops them, and OCPP allows
 them. A station of Octane answers them.
 
+The adapter ignores the interval of a BootNotification answer. A station has
+none of its own: EVtivity sends the interval of its settings, which it keeps for
+a minute. EVtivity refuses the connection of a blocked station, so it answers no
+BootNotification with Rejected.
+
 EVtivity has no API for these steps, so they get
 [github.com/evcorehq/octaneadapters/control.ErrNotSupported]:
 
-- Set the BootNotification answer. A station has no interval of its own:
-  EVtivity sends the interval of its settings, which it keeps for a minute. It
-  refuses the connection of a blocked station, so it answers no BootNotification
-  with Rejected.
 - The group of a token, and the tariff of a driver.
 - A driver who may not use bidirectional charging, or a charging profile for the
   needs of an EV.

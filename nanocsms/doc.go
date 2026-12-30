@@ -22,8 +22,8 @@
 //   - A station with a password or a security profile, and a station of another
 //     OCPP version than 1.6.
 //   - The BootNotification answers Pending and Rejected, and an interval.
-//   - An id token with another status than Accepted, or with an expiry date or
-//     a group.
+//   - An id token with another status than Accepted, or with an expiry date, a
+//     group, a type or an account.
 //   - The commands of the OCPP 1.6 Security Whitepaper.
 //
 // nano-csms knows a station only after it has connected. A command before that

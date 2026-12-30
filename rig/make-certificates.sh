@@ -9,8 +9,6 @@
 #
 #   ca.pem       the root certificate, for the stations and the CSMS
 #   ca.key       its private key
-#   server.pem   both server certificates, for the CSMS
-#   server.key   the private keys of both, for the CSMS
 #   rsa.pem      the RSA server certificate alone
 #   rsa.key      its private key
 #   ecdsa.pem    the ECDSA server certificate alone
@@ -29,9 +27,6 @@
 #                the root certificate, v2g-root.pem with the root certificate that
 #                Octane installs too, and cpo-sub-ca.pem with cpo-sub-ca.key,
 #                which signs the V2G certificates of stations
-#   proxy.pem    the client certificate of the TLS proxy, for a CSMS that checks
-#                who sends it the requests
-#   proxy.key    its private key
 #
 # Every run makes new files, valid for a week. They protect nothing: the
 # keys are readable for everybody, because the programs run in containers
@@ -109,8 +104,6 @@ request rsa csms -newkey rsa:2048
 sign rsa server.ext -days "${days}"
 request ecdsa csms "${p256[@]}"
 sign ecdsa server.ext -days "${days}"
-request proxy tls-proxy "${p256[@]}"
-sign proxy station.ext -days "${days}"
 
 request station CP01 "${p256[@]}"
 sign station station.ext -days "${days}"
@@ -132,7 +125,5 @@ sign iso15118/cpo-sub-ca sub-ca.ext -days "${days}"
 cat /octane/test_certificate.pem ca.pem >iso15118/v2g-root.pem
 cp ca.pem iso15118/mo-root.pem
 
-cat rsa.pem ecdsa.pem >server.pem
-cat rsa.key ecdsa.key >server.key
 rm -f ./*.csr ./*.ext iso15118/*.csr
 chmod 644 ./*.pem ./*.key iso15118/*

@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 	"github.com/evcorehq/octaneadapters/steve"
 )
 
@@ -67,7 +68,7 @@ func run(
 		HTTPClient: &http.Client{ //nolint:exhaustruct_v5 // defaults are wanted
 			Timeout: requestTimeout,
 		},
-		CommandDone: logCommand(logger),
+		CommandDone: csms.LogCommand(logger),
 		URL:         cmp.Or(getenv("STEVE_URL"), defaultURL),
 		User:        cmp.Or(getenv("STEVE_USER"), defaultUser),
 		Password:    getenv("STEVE_PASSWORD"),
@@ -85,12 +86,4 @@ func run(
 	}
 
 	return nil
-}
-
-// logCommand logs the outcome of a command that outlived its control call.
-func logCommand(logger *slog.Logger) func(string, string, error) {
-	return func(stationID, action string, err error) {
-		logger.Info("command finished", "station", stationID,
-			"action", action, "error", err)
-	}
 }

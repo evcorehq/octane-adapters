@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -14,14 +13,13 @@ import (
 	"time"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 const (
 	// commandWait is how long SendCommand waits for an early refusal.
 	// Octane gives a control call 10 seconds.
 	commandWait = 2 * time.Second
-	// maxAnswerBytes bounds how much of an answer the adapter reads.
-	maxAnswerBytes = 1 << 20
 	// noSecurity is the security profile of a station without one.
 	noSecurity = 0
 	// accepted is the only status that OCPP CS gives an id token.
@@ -214,19 +212,12 @@ func (t *Target) call(
 
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := t.cfg.HTTPClient.Do(req)
+	resp, err := csms.Exchange(t.cfg.HTTPClient, req)
 	if err != nil {
-		return fmt.Errorf("%w: %w", control.ErrCSMSUnavailable, err)
-	}
-	defer resp.Body.Close() //nolint:errcheck // the answer is read by then
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswerBytes))
-	if err != nil {
-		return fmt.Errorf("%w: read the answer: %w",
-			control.ErrCSMSUnavailable, err)
+		return err
 	}
 
-	return result(resp.StatusCode, body)
+	return result(resp.Status, resp.Body)
 }
 
 // apiError is why OCPP CS did not send a command.

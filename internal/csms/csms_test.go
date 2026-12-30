@@ -64,3 +64,25 @@ func TestDecodeKnown(t *testing.T) {
 		}
 	}
 }
+
+func TestReadAccount(t *testing.T) {
+	t.Parallel()
+
+	for text, want := range map[string]error{
+		"":                                   nil,
+		`{"balance":5}`:                      nil,
+		`{"energyTransfer":["AC","DC_BPT"]}`: nil,
+		`{"energyTransfer":["AC"]}`:          control.ErrNotSupported,
+		`{"tariff":{}}`:                      control.ErrNotSupported,
+	} {
+		var data json.RawMessage
+		if text != "" {
+			data = json.RawMessage(text)
+		}
+
+		_, err := csms.ReadAccount("CSMS", data)
+		if !errors.Is(err, want) {
+			t.Errorf("ReadAccount(%s) = %v, want %v", text, err, want)
+		}
+	}
+}

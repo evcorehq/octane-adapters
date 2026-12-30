@@ -284,7 +284,7 @@ func readObject(
 // errTrailingData is the answer to a body with more than one JSON value.
 var errTrailingData = errors.New("unexpected data after the JSON value")
 
-// errNotObject is the answer to a command body that is JSON null.
+// errNotObject is the answer to a body that is JSON null instead of an object.
 var errNotObject = errors.New("must be a JSON object")
 
 // readJSON decodes the request body into dst and refuses fields that

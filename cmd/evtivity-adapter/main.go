@@ -32,13 +32,13 @@ import (
 
 	"github.com/evcorehq/octaneadapters/control"
 	"github.com/evcorehq/octaneadapters/evtivity"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 const (
 	defaultAPIURL  = "http://api:7102" //nolint:revive // local test network
 	requestTimeout = 60 * time.Second
 	exitFailure    = 1
-	errorKey       = "error"
 )
 
 func main() {
@@ -52,7 +52,7 @@ func main() {
 	stop()
 
 	if err != nil {
-		logger.Error("evtivity-adapter stopped", errorKey, err)
+		logger.Error("evtivity-adapter stopped", "error", err)
 		os.Exit(exitFailure)
 	}
 }
@@ -69,7 +69,7 @@ func run(
 		HTTPClient: &http.Client{ //nolint:exhaustruct_v5 // defaults are wanted
 			Timeout: requestTimeout,
 		},
-		CommandDone: logCommand(logger),
+		CommandDone: csms.LogCommand(logger),
 		APIURL:      cmp.Or(getenv("EVTIVITY_API_URL"), defaultAPIURL),
 		Email:       getenv("EVTIVITY_EMAIL"),
 		Password:    getenv("EVTIVITY_PASSWORD"),
@@ -114,16 +114,8 @@ func signRequests(
 	}
 
 	go target.SignRequests(ctx, &ca, func(err error) {
-		logger.Warn("sign the certificate requests", errorKey, err)
+		logger.Warn("sign the certificate requests", "error", err)
 	})
 
 	return nil
-}
-
-// logCommand logs the outcome of a command that outlived its control call.
-func logCommand(logger *slog.Logger) func(string, string, error) {
-	return func(stationID, action string, err error) {
-		logger.Info("command finished", "station", stationID,
-			"action", action, errorKey, err)
-	}
 }

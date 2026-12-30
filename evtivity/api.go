@@ -6,18 +6,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 const (
-	// maxAnswerBytes bounds how much of an answer the adapter reads.
-	maxAnswerBytes = 1 << 22
 	// pageSize is the largest page of a list.
 	pageSize = "100"
 )
@@ -60,16 +58,16 @@ func (e *apiError) Unwrap() error {
 	}
 }
 
-// hasCode reports whether err is an answer with one of the error codes.
-func hasCode(err error, codes ...string) bool {
+// hasCode reports whether err is an answer with the error code.
+func hasCode(err error, code string) bool {
 	var answer *apiError
 
-	return errors.As(err, &answer) && slices.Contains(codes, answer.code)
+	return errors.As(err, &answer) && answer.code == code
 }
 
-// unless returns err, or nil when it is an answer with one of the codes.
-func unless(err error, codes ...string) error {
-	if hasCode(err, codes...) {
+// unless returns err, or nil when it is an answer with the error code.
+func unless(err error, code string) error {
+	if hasCode(err, code) {
 		return nil
 	}
 
@@ -156,34 +154,27 @@ func (t *Target) send(
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 
-	resp, err := t.cfg.HTTPClient.Do(req)
+	resp, err := csms.Exchange(t.cfg.HTTPClient, req)
 	if err != nil {
-		return noStatus, fmt.Errorf("%w: %w", control.ErrCSMSUnavailable, err)
-	}
-	defer resp.Body.Close() //nolint:errcheck // the answer is read by then
-
-	answer, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswerBytes))
-	if err != nil {
-		return noStatus, fmt.Errorf("%w: read the answer: %w",
-			control.ErrCSMSUnavailable, err)
+		return noStatus, err
 	}
 
-	if resp.StatusCode >= http.StatusMultipleChoices {
-		return resp.StatusCode, newAPIError(
-			method+" "+path, resp.StatusCode, answer)
+	if resp.Status >= http.StatusMultipleChoices {
+		return resp.Status, newAPIError(
+			method+" "+path, resp.Status, resp.Body)
 	}
 
 	if result == nil {
-		return resp.StatusCode, nil
+		return resp.Status, nil
 	}
 
-	err = json.Unmarshal(answer, result)
+	err = json.Unmarshal(resp.Body, result)
 	if err != nil {
-		return resp.StatusCode, fmt.Errorf("%w: %s %s: decode the answer: %w",
+		return resp.Status, fmt.Errorf("%w: %s %s: decode the answer: %w",
 			control.ErrCSMSRefused, method, path, err)
 	}
 
-	return resp.StatusCode, nil
+	return resp.Status, nil
 }
 
 // newRequest makes a request. EVtivity refuses an empty body that is said to

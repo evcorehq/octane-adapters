@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -14,14 +13,13 @@ import (
 	"time"
 
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/csms"
 )
 
 const (
 	// commandWait is how long SendCommand waits for an early refusal.
 	// Octane gives a control call 10 seconds.
 	commandWait = 2 * time.Second
-	// maxAnswerBytes bounds how much of an answer the adapter reads.
-	maxAnswerBytes = 1 << 20
 	// noSecurity is the security profile of a station without one.
 	noSecurity = 0
 	// accepted is the only status that nano-csms gives a station and an id
@@ -215,19 +213,12 @@ func (t *Target) call(ctx context.Context, sent command) error {
 
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := t.cfg.HTTPClient.Do(req)
+	resp, err := csms.Exchange(t.cfg.HTTPClient, req)
 	if err != nil {
-		return fmt.Errorf("%w: %w", control.ErrCSMSUnavailable, err)
-	}
-	defer resp.Body.Close() //nolint:errcheck // the answer is read by then
-
-	answer, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswerBytes))
-	if err != nil {
-		return fmt.Errorf("%w: read the answer: %w",
-			control.ErrCSMSUnavailable, err)
+		return err
 	}
 
-	return result(resp.StatusCode, answer)
+	return result(resp.Status, resp.Body)
 }
 
 // result turns the answer of nano-csms into an error of package control.

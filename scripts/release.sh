@@ -63,11 +63,6 @@ if git show-ref --verify --quiet "refs/tags/${tag}"; then
   exit 1
 fi
 
-if git ls-remote --tags origin "${tag}" | grep -q "${tag}$"; then
-  echo "tag '${tag}' already exists on origin" >&2
-  exit 1
-fi
-
 if gh release view "${tag}" >/dev/null 2>&1; then
   echo "GitHub release '${tag}' already exists; refusing to overwrite" >&2
   exit 1

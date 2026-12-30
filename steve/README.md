@@ -14,9 +14,9 @@ lacks. SteVe code is never changed.
   registration status Accepted, the security profile and the password. The form
   replaces the address and the notes of a known station.
 - Provision an id token: GET, POST, PUT, PATCH and DELETE /api/v1/ocppTags. A
-  Blocked tag may have no transaction, each other one may have one. An Invalid
-  tag is deleted, and SteVe deletes its transactions too. A group is the parent
-  tag, which [Target] makes when it is absent.
+  Blocked tag may have no transaction, each other one any number. An Invalid tag
+  is deleted, and SteVe deletes its transactions too. A group is the parent tag,
+  which [Target] makes when it is absent.
 - Ask the CSMS to send a command: POST /api/v1/operations/{action}. SteVe sends
   stored charging profiles only, so the adapter stores the one of the request
   first, with the form of the page /manager/chargingProfiles/add. It finds the

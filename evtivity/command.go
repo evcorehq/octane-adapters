@@ -74,8 +74,8 @@ func commandRequest(
 	action string,
 	payload json.RawMessage,
 ) (apiRequest, error) {
-	request, special, err := securityRequest(row, action, payload)
-	if special || err != nil {
+	request, err := securityRequest(row, action, payload)
+	if request.path != "" || err != nil {
 		return request, err
 	}
 
@@ -101,12 +101,12 @@ func commandRequest(
 }
 
 // securityRequest returns the request that changes the password or the
-// security profile. It reports false for each other command.
+// security profile, or one without a path for each other command.
 func securityRequest(
 	row station,
 	action string,
 	payload json.RawMessage,
-) (apiRequest, bool, error) {
+) (apiRequest, error) {
 	var (
 		request apiRequest
 		err     error
@@ -121,15 +121,15 @@ func securityRequest(
 	}
 
 	if err != nil || request.path == "" {
-		return apiRequest{}, false, err
+		return apiRequest{}, err
 	}
 
 	// EVtivity only stores the value when the station is not connected.
 	if !row.IsOnline {
-		return apiRequest{}, false, errNotConnected()
+		return apiRequest{}, errNotConnected()
 	}
 
-	return request, true, nil
+	return request, nil
 }
 
 // keyRequest returns the request for a key of OCPP 1.6, or one without a path.
