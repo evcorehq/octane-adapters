@@ -1,6 +1,7 @@
 package control
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
@@ -34,6 +35,10 @@ const (
 	paramIDTag     = "idTag"
 	paramAction    = "action"
 )
+
+// queryVersion is the query parameter with the OCPP version of a command. The
+// body is the payload of the command, so it has no place for the version.
+const queryVersion = "ocppVersion"
 
 const (
 	// tokensEqual is what subtle.ConstantTimeCompare returns for equal
@@ -128,6 +133,23 @@ type registerStationBody struct {
 	SecurityProfile   int     `json:"securityProfile"`
 }
 
+var errSecurityProfile = errors.New("securityProfile")
+
+// checkSecurity checks the security profile and the password.
+func (b registerStationBody) checkSecurity() error {
+	if b.SecurityProfile < minSecurityProfile ||
+		b.SecurityProfile > maxSecurityProfile {
+		return fmt.Errorf("%w %d: want %d to %d", errSecurityProfile,
+			b.SecurityProfile, minSecurityProfile, maxSecurityProfile)
+	}
+
+	if b.BasicAuthPassword == nil {
+		return nil
+	}
+
+	return checkPassword(b.OCPPVersion, *b.BasicAuthPassword)
+}
+
 func (h *handler) registerStation(
 	writer http.ResponseWriter,
 	req *http.Request,
@@ -137,27 +159,14 @@ func (h *handler) registerStation(
 		return
 	}
 
-	if body.OCPPVersion == "" {
-		writeError(writer, http.StatusBadRequest, codeInvalidRequest,
-			"ocppVersion is required")
-
+	if !checkVersion(writer, body.OCPPVersion) {
 		return
 	}
 
-	versions := []string{Version16, Version201, Version21}
-	if !slices.Contains(versions, body.OCPPVersion) {
-		writeError(writer, http.StatusNotImplemented, codeNotSupported,
-			fmt.Sprintf("ocppVersion %q: this adapter supports %s",
-				body.OCPPVersion, strings.Join(versions, ", ")))
-
-		return
-	}
-
-	if body.SecurityProfile < minSecurityProfile ||
-		body.SecurityProfile > maxSecurityProfile {
+	err := body.checkSecurity()
+	if err != nil {
 		writeError(writer, http.StatusBadRequest, codeInvalidRequest,
-			fmt.Sprintf("securityProfile %d: want %d to %d",
-				body.SecurityProfile, minSecurityProfile, maxSecurityProfile))
+			err.Error())
 
 		return
 	}
@@ -181,6 +190,26 @@ func (h *handler) registerStation(
 	//nolint:errchkjson,gosec // a string cannot fail; Octane needs the password
 	answer, _ := json.Marshal(passwordBody{Password: password})
 	writeBody(writer, http.StatusOK, answer)
+}
+
+// checkVersion checks the OCPP version of a station, of an id token or of a
+// command. On failure it writes the error answer and returns false.
+func checkVersion(writer http.ResponseWriter, version string) bool {
+	versions := []string{Version16, Version201, Version21}
+
+	switch {
+	case version == "":
+		writeError(writer, http.StatusBadRequest, codeInvalidRequest,
+			"ocppVersion is required")
+	case !slices.Contains(versions, version):
+		writeError(writer, http.StatusNotImplemented, codeNotSupported,
+			fmt.Sprintf("ocppVersion %q: this adapter supports %s",
+				version, strings.Join(versions, ", ")))
+	default:
+		return true
+	}
+
+	return false
 }
 
 // register registers the station, and returns the password that the CSMS made,
@@ -236,10 +265,16 @@ func (h *handler) setBootNotification(
 }
 
 func (h *handler) sendCommand(writer http.ResponseWriter, req *http.Request) {
+	version := req.URL.Query().Get(queryVersion)
+	if !checkVersion(writer, version) {
+		return
+	}
+
 	action := req.PathValue(paramAction)
-	if !isCSMSAction(action) {
+	if !isCSMSAction(version, action) {
 		writeError(writer, http.StatusBadRequest, codeInvalidRequest,
-			fmt.Sprintf("action %q: a CSMS sends no such action", action))
+			fmt.Sprintf("action %q: a CSMS sends no such action in OCPP %s",
+				action, version))
 
 		return
 	}
@@ -281,28 +316,23 @@ func readObject(
 	return body, true
 }
 
-// errTrailingData is the answer to a body with more than one JSON value.
-var errTrailingData = errors.New("unexpected data after the JSON value")
-
 // errNotObject is the answer to a body that is JSON null instead of an object.
 var errNotObject = errors.New("must be a JSON object")
 
-// readJSON decodes the request body into dst and refuses fields that
-// dst does not define. On failure it writes the 400 answer and returns
-// false.
-func readJSON(writer http.ResponseWriter, req *http.Request, dst any) bool {
-	decoder := json.NewDecoder(
-		http.MaxBytesReader(writer, req.Body, maxBodyBytes))
-	decoder.DisallowUnknownFields()
+// errNull is the answer to a member that is JSON null. No member of the
+// contract allows it: a request leaves out a member without a value.
+var errNull = errors.New("must not be null")
 
-	err := decoder.Decode(dst)
-	if err == nil {
-		_, end := decoder.Token()
-		if !errors.Is(end, io.EOF) {
-			err = errTrailingData
-		}
+// readJSON decodes the request body into dst and refuses fields that
+// dst does not define, and fields that are null. On failure it writes the 400
+// answer and returns false.
+func readJSON(writer http.ResponseWriter, req *http.Request, dst any) bool {
+	body, ok := readObject(writer, req)
+	if !ok {
+		return false
 	}
 
+	err := decodeStrict(body, dst)
 	if err != nil {
 		writeError(writer, http.StatusBadRequest, codeInvalidRequest,
 			"body: "+err.Error())
@@ -311,6 +341,27 @@ func readJSON(writer http.ResponseWriter, req *http.Request, dst any) bool {
 	}
 
 	return true
+}
+
+func decodeStrict(body []byte, dst any) error {
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+
+	err := decoder.Decode(dst)
+	if err != nil {
+		return err //nolint:wrapcheck // the caller names the body
+	}
+
+	var members map[string]json.RawMessage
+
+	_ = json.Unmarshal(body, &members) // the body is an object by now
+	for member, value := range members {
+		if string(value) == "null" {
+			return fmt.Errorf("%s: %w", member, errNull)
+		}
+	}
+
+	return nil
 }
 
 // writeResult writes the success status, or the error answer that err

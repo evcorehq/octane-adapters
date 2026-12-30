@@ -120,7 +120,13 @@ func idToken(t *testing.T, status, expiry string) control.IDToken {
 	t.Helper()
 
 	token := control.IDToken{
-		Status: status, ExpiryDate: nil, Type: "", GroupID: "", Account: nil,
+		OCPPVersion: control.Version16,
+		Status:      status,
+		ExpiryDate:  nil,
+		Type:        "",
+		GroupID:     "",
+		GroupType:   "",
+		Account:     nil,
 	}
 
 	if expiry != "" {
@@ -284,6 +290,7 @@ func TestTarget_ProvisionIDToken_NotSupported(t *testing.T) {
 	t.Parallel()
 
 	typed, grouped := idToken(t, accepted, ""), idToken(t, accepted, "")
+	typed.OCPPVersion = control.Version201
 	typed.Type = "ISO14443"
 	grouped.GroupID = "FAMILY"
 

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -43,6 +44,7 @@ const (
 	emptyObject        = `{}`
 	successBody        = `[{"success":true}]`
 	fieldStatus        = "status"
+	columnType         = "idTokenType"
 	exchangeBoot       = 1
 	oneRequest         = 1
 	protocol16         = "ocpp1.6"
@@ -136,7 +138,13 @@ func accepted() control.BootNotification {
 
 func tokenInfo(status, group string) control.IDToken {
 	return control.IDToken{
-		Status: status, ExpiryDate: nil, Type: "", GroupID: group, Account: nil,
+		OCPPVersion: control.Version16,
+		Status:      status,
+		ExpiryDate:  nil,
+		Type:        "",
+		GroupID:     group,
+		GroupType:   "",
+		Account:     nil,
 	}
 }
 
@@ -537,7 +545,7 @@ func checkInsert(t *testing.T, insert map[string]any) {
 		t.Fatalf("insert = %v, want CHILD Expired with parent 1", insert)
 	}
 
-	if insert["idTokenType"] != "Central" ||
+	if insert[columnType] != "Central" ||
 		insert["isPrepaid"] != any(false) ||
 		insert["cacheExpiryDateTime"] != "2030-01-02T03:04:05Z" {
 		t.Fatalf("insert = %v, want Central, not prepaid, expiry", insert)
@@ -549,6 +557,7 @@ func TestProvisionTypedIDToken(t *testing.T) {
 
 	fake := newFake()
 	token := tokenInfo(statusAccepted, "")
+	token.OCPPVersion = control.Version201
 	token.Type = "ISO14443"
 
 	err := newTarget(t, fake).ProvisionIDToken(t.Context(), childTag, token)
@@ -556,7 +565,7 @@ func TestProvisionTypedIDToken(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := fake.last().object()["idTokenType"]; got != token.Type {
+	if got := fake.last().object()[columnType]; got != token.Type {
 		t.Fatalf("idTokenType = %v, want %s", got, token.Type)
 	}
 }
@@ -589,6 +598,50 @@ func TestProvisionIDTokenNewParent(t *testing.T) {
 	if got != float64(firstRowID) {
 		t.Errorf("group of CHILD = %v, want %d", got, firstRowID)
 	}
+}
+
+// The groupIdToken of OCPP 2.x has a type of its own. CitrineOS reads it from
+// the authorization of the group, also when an earlier step added that one.
+func TestProvisionIDTokenGroupType(t *testing.T) {
+	t.Parallel()
+
+	const groupType = "Local"
+
+	fake := newFake()
+	target := newTarget(t, fake)
+	token := tokenInfo(statusAccepted, parentTag)
+	token.OCPPVersion, token.Type = control.Version201, "ISO14443"
+	token.GroupType = groupType
+
+	for _, mutation := range []string{
+		"insert_Authorizations_one", "update_Authorizations_by_pk",
+	} {
+		fake.exchanges = nil
+
+		err := target.ProvisionIDToken(t.Context(), childTag, token)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		types := sentTypes(fake, mutation)
+		if !slices.Equal(types, []any{groupType, token.Type}) {
+			t.Errorf("%s: types = %v, want the group %s, the token %s",
+				mutation, types, groupType, token.Type)
+		}
+	}
+}
+
+// sentTypes returns the type of each id token that a mutation wrote.
+func sentTypes(fake *fakeCitrine, mutation string) []any {
+	var types []any
+
+	for _, request := range fake.exchanges {
+		if strings.Contains(request.query(), mutation) {
+			types = append(types, request.object()[columnType])
+		}
+	}
+
+	return types
 }
 
 func graphQLFailures() map[string]func(*fakeCitrine) {

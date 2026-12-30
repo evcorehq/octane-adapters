@@ -17,6 +17,9 @@ import (
 // anyType is the type of a token that has none in OCPP 1.6.
 const anyType = "*"
 
+// groupType is the type of each groupIdToken that the CSMS sends.
+const groupType = "Central"
+
 // idToken is a token of the API.
 //
 //nolint:tagliatelle // the names of the API
@@ -48,6 +51,11 @@ func (t *Target) ProvisionIDToken(
 	if !isTokenStatus(token.Status) {
 		return fmt.Errorf("%w: an id token with status %s",
 			control.ErrNotSupported, token.Status)
+	}
+
+	if token.GroupType != "" && token.GroupType != groupType {
+		return fmt.Errorf("%w: the CSMS sends each group with the type %s",
+			control.ErrNotSupported, groupType)
 	}
 
 	body := idToken{

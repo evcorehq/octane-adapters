@@ -71,8 +71,13 @@ func token(group string) control.IDToken {
 	expiry, _ := ocpp16types.NewDateTime("2030-01-01T00:00:00Z")
 
 	return control.IDToken{
-		Status: accepted, ExpiryDate: &expiry, Type: "", GroupID: group,
-		Account: nil,
+		OCPPVersion: control.Version16,
+		Status:      accepted,
+		ExpiryDate:  &expiry,
+		Type:        "",
+		GroupID:     group,
+		GroupType:   "",
+		Account:     nil,
 	}
 }
 
@@ -100,8 +105,8 @@ func TestRequests(t *testing.T) {
 				return target.ProvisionIDToken(ctx, idToken, token(""))
 			},
 			"PUT /tokens/AA%2FBB",
-			`{"expiryDate":"2030-01-01T00:00:00Z","status":"Accepted",` +
-				`"type":""}`,
+			`{"expiryDate":"2030-01-01T00:00:00Z","ocppVersion":"1.6",` +
+				`"status":"Accepted","type":""}`,
 		},
 		{
 			func() error {

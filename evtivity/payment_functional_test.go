@@ -48,8 +48,8 @@ func TestPay(t *testing.T) {
 		`"cardLast4Digits":"1234"`, `"evseId":1`, `"maxCostCents":1050`,
 		`"stationId":"CP01"`,
 	} {
-		if !strings.Contains(csms.bodies[postPaid], part) {
-			t.Errorf("payment = %s, want %s", csms.bodies[postPaid], part)
+		if !strings.Contains(csms.body(postPaid), part) {
+			t.Errorf("payment = %s, want %s", csms.body(postPaid), part)
 		}
 	}
 }
@@ -110,8 +110,8 @@ func TestScanQRCode(t *testing.T) {
 	for _, part := range []string{
 		`"maxEnergyWh":10000`, `"maxTimeSeconds":60`,
 	} {
-		if !strings.Contains(csms.bodies[postPaid], part) {
-			t.Errorf("payment = %s, want %s", csms.bodies[postPaid], part)
+		if !strings.Contains(csms.body(postPaid), part) {
+			t.Errorf("payment = %s, want %s", csms.body(postPaid), part)
 		}
 	}
 }
@@ -148,8 +148,8 @@ func TestScanFaultyQRCode(t *testing.T) {
 
 		csms.check(t, checkCode)
 
-		if !strings.Contains(csms.bodies[checkCode], test.route) {
-			t.Errorf("code = %s, want %s", csms.bodies[checkCode], test.route)
+		if !strings.Contains(csms.body(checkCode), test.route) {
+			t.Errorf("code = %s, want %s", csms.body(checkCode), test.route)
 		}
 	}
 }
@@ -187,12 +187,12 @@ func TestLimitTransaction(t *testing.T) {
 	}
 
 	if !strings.Contains(
-		csms.bodies[patchToken], `"prepaidBalanceCents":1000`) {
-		t.Errorf("token = %s, want 1000 cents", csms.bodies[patchToken])
+		csms.body(patchToken), `"prepaidBalanceCents":1000`) {
+		t.Errorf("token = %s, want 1000 cents", csms.body(patchToken))
 	}
 
-	if csms.bodies[patchToken2] != "" {
-		t.Errorf("token of another type = %s", csms.bodies[patchToken2])
+	if csms.body(patchToken2) != "" {
+		t.Errorf("token of another type = %s", csms.body(patchToken2))
 	}
 }
 
@@ -248,8 +248,8 @@ func TestProvisionAccount(t *testing.T) {
 		}
 
 		if want == nil && !strings.Contains(
-			csms.bodies[patchToken], `"prepaidBalanceCents":2000`) {
-			t.Errorf("token = %s, want 2000 cents", csms.bodies[patchToken])
+			csms.body(patchToken), `"prepaidBalanceCents":2000`) {
+			t.Errorf("token = %s, want 2000 cents", csms.body(patchToken))
 		}
 	}
 }
@@ -295,7 +295,7 @@ func TestScanFaultyQRCodeAddress(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !strings.Contains(csms.bodies[checkCode], "/qr/CP%2001/1/") {
-		t.Errorf("code = %s, want an escaped station", csms.bodies[checkCode])
+	if !strings.Contains(csms.body(checkCode), "/qr/CP%2001/1/") {
+		t.Errorf("code = %s, want an escaped station", csms.body(checkCode))
 	}
 }

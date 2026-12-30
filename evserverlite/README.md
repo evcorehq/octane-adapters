@@ -43,6 +43,8 @@ The server has no API for these steps, so they get
 - A station of OCPP 2.1.
 - An id token of the types MacAddress and NoAuthorization, one with an account,
   or one with a character that the server does not take.
+- A group of OCPP 2.0.1 with another type than Central. The server sends each
+  group with the type Central.
 - A change of another setting that has to do with security.
 - ReserveNow of OCPP 2.0.1 without an EVSE. The server sends it, but fails to
   store the answer, and then sends no command to any station any more.

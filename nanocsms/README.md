@@ -84,7 +84,8 @@ func main() {
     for _, status := range []string{"Accepted", "Blocked"} {
         request := httptest.NewRequestWithContext(
             context.Background(), http.MethodPut, "/v1/id-tokens/AABBCC",
-            strings.NewReader(`{"status":"`+status+`"}`),
+            strings.NewReader(
+                `{"ocppVersion":"1.6","status":"`+status+`"}`),
         )
         request.Header.Set("Authorization", "Bearer a secret token")
 

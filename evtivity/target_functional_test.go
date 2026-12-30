@@ -132,6 +132,15 @@ func (f *fakeCSMS) ServeHTTP(writer http.ResponseWriter, req *http.Request) {
 	_, _ = io.WriteString(writer, reply.body)
 }
 
+// body returns the last body of a request. It takes the lock, because a request
+// whose context has ended can still be in the handler.
+func (f *fakeCSMS) body(request string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.bodies[request]
+}
+
 func newTarget(
 	t *testing.T,
 	answers map[string]answer,
@@ -181,8 +190,8 @@ func (f *fakeCSMS) check(t *testing.T, calls ...string) {
 func (f *fakeCSMS) checkBody(t *testing.T, request, want string) {
 	t.Helper()
 
-	if f.bodies[request] != want {
-		t.Errorf("%s: body = %s, want %s", request, f.bodies[request], want)
+	if got := f.body(request); got != want {
+		t.Errorf("%s: body = %s, want %s", request, got, want)
 	}
 }
 
@@ -194,9 +203,19 @@ func station(version string, profile int, password *string) control.Station {
 }
 
 func token(status, kind string) control.IDToken {
+	version := control.Version16
+	if kind != "" {
+		version = control.Version21
+	}
+
 	return control.IDToken{
-		Status: status, ExpiryDate: nil, Type: kind, GroupID: "",
-		Account: nil,
+		OCPPVersion: version,
+		Status:      status,
+		ExpiryDate:  nil,
+		Type:        kind,
+		GroupID:     "",
+		GroupType:   "",
+		Account:     nil,
 	}
 }
 
@@ -421,7 +440,7 @@ func TestProvisionIDTokenDefaults(t *testing.T) {
 	csms.checkBody(t, postToken,
 		`{"idToken":"AABBCC","tokenType":"ISO14443"}`)
 
-	body := csms.bodies[patchToken]
+	body := csms.body(patchToken)
 	if !strings.Contains(body, `"driverId":"drv_2"`) ||
 		strings.Contains(body, `"expiresAt":null`) {
 		t.Errorf("body = %s, want the new driver and a date", body)

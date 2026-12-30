@@ -126,7 +126,7 @@ func TestSignRequests(t *testing.T) {
 		Chain string `json:"signedCertificateChain"`
 	}
 
-	err := json.Unmarshal([]byte(csms.bodies[giveSigned]), &given)
+	err := json.Unmarshal([]byte(csms.body(giveSigned)), &given)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestSignRequestsGoesOn(t *testing.T) {
 
 	target.SignRequests(ctx, testCA(t), func(error) { cancel() })
 
-	if csms.bodies[giveSigned] == "" {
+	if csms.body(giveSigned) == "" {
 		t.Error("the second request got no certificate")
 	}
 }

@@ -219,8 +219,9 @@ CI runs the same commands. Run `make check` before pushing.
 - Category: engine tools. Coverage floor: 70%, `cmd/*` 50%. `COVER_FLOOR` in
   the `Makefile` holds it.
 - Levels: functional, and unit for `control.InBackground`
-  (`control/background_test.go`, with `testing/synctest`). An adapter talks to a
-  CSMS over HTTP, so its tests use `httptest`.
+  (`control/background_test.go`, with `testing/synctest`) and for the rules of
+  each OCPP version (`control/rules_test.go`). An adapter talks to a CSMS over
+  HTTP, so its tests use `httptest`.
 - Functional tests: `control/*_functional_test.go` drive the control contract
   handler on `httptest` with a fake `Target`, and `control.Run` on a real
   listener. `citrineos/target_functional_test.go` runs the CitrineOS target

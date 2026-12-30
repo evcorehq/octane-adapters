@@ -81,8 +81,13 @@ func idToken(
 	expiry *ocpp16types.DateTime,
 ) control.IDToken {
 	return control.IDToken{
-		Status: status, GroupID: groupID, ExpiryDate: expiry, Type: "",
-		Account: nil,
+		OCPPVersion: control.Version16,
+		Status:      status,
+		GroupID:     groupID,
+		GroupType:   "",
+		ExpiryDate:  expiry,
+		Type:        "",
+		Account:     nil,
 	}
 }
 
@@ -544,6 +549,7 @@ func TestTarget_ProvisionIDToken_Errors(t *testing.T) {
 	target := newTarget(t, cfg)
 
 	typed := idToken(accepted, "", nil)
+	typed.OCPPVersion = control.Version201
 	typed.Type = "ISO14443"
 
 	for name, test := range map[string]struct {

@@ -10,6 +10,24 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- **Breaking:** an id token names its OCPP version, and the control contract checks
+  it by the rules of that version (Octane ADR 0049). The body of
+  `PUT /v1/id-tokens/{idTag}` has the required member `ocppVersion`, and
+  `control.IDToken` the field `OCPPVersion`. Before, a token of OCPP 2.0.1 was
+  checked by the rules of OCPP 2.1. So `control` accepted a token of 255
+  characters or of type `VIN`, which OCPP 2.0.1 does not allow. It needs an
+  Octane that sends the version.
+- **Breaking:** a command names its OCPP version in the query parameter
+  `ocppVersion`, and `control` refuses an action that a CSMS does not send in that
+  version. Before, it accepted `ChangeConfiguration` for a station of OCPP 2.0.1.
+- **Breaking:** the group of an id token of OCPP 2.x has a type, which the spec
+  requires. The member `groupIdToken`, an object with `idToken` and `type`,
+  replaces `groupId`, and `control.IDToken` has the field `GroupType`. CitrineOS
+  stores the type. Codetics OCPP and ev-server-lite send each group with the type
+  Central, so their adapters answer `not_supported` for another one.
+- `control` checks `basicAuthPassword` by the rules of the version of the station:
+  16 to 20 bytes in hexadecimal digits for OCPP 1.6, and a passwordString of 16 to
+  64 characters for OCPP 2.0.1 and 2.1.
 - The rig uses an Octane whose stations report the charging profiles that they
   accepted. CitrineOS now passes `chargingprofile_resume_powerfailure`, and its
   Octane Score is 794.
@@ -28,9 +46,10 @@ with the section names of Conventional Changelog. The project follows
   the bytes. Two more stories now fail: `station_basicauth_accepted` and
   `station_tls_accepted`.
 - The control contract refuses more requests that are not valid, with HTTP 400: a
-  body with text after its JSON value, an id token with an empty `type`, and a
-  payment without an `evseId`. It also refuses `GetCertificateChainStatus` as a
-  command, because the station sends that message (OCPP 2.1, use case M07).
+  body with text after its JSON value, a member that is `null`, an id token with
+  an empty `type`, and a payment without an `evseId`. It also refuses
+  `GetCertificateChainStatus` as a command, because the station sends that
+  message (OCPP 2.1, use case M07).
 - An adapter answers `not_supported` for more fields that its CSMS has no place
   for. Before, it left them out:
   - SteVe: unknown fields of SendLocalList, SetChargingProfile,

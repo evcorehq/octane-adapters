@@ -114,8 +114,13 @@ func station(version string) control.Station {
 
 func idToken(status, group string) control.IDToken {
 	return control.IDToken{
-		Status: status, ExpiryDate: nil, Type: "", GroupID: group,
-		Account: nil,
+		OCPPVersion: control.Version16,
+		Status:      status,
+		ExpiryDate:  nil,
+		Type:        "",
+		GroupID:     group,
+		GroupType:   "",
+		Account:     nil,
 	}
 }
 
@@ -250,6 +255,7 @@ func TestTarget_ProvisionIDToken_NotSupported(t *testing.T) {
 
 	target := newTarget(t, answer(http.StatusOK, ""), noCommand(t))
 	token := idToken(accepted, "")
+	token.OCPPVersion = control.Version201
 	token.Type = "ISO14443"
 
 	err := target.ProvisionIDToken(t.Context(), oneTag, token)
