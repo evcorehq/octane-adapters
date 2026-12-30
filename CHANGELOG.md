@@ -8,6 +8,12 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Bug Fixes
+
+- The fuzz tests of the adapters use connections in memory. Before, they left
+  thousands of closed connections, so `make test` failed on macOS when no local
+  port was free.
+
 ## [v0.6.0] - 2026-12-30
 
 Use this version with Octane v0.6.0 or later. The adapters refuse the id tokens and

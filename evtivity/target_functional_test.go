@@ -11,7 +11,6 @@ import (
 	"io"
 	"maps"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
@@ -21,6 +20,7 @@ import (
 	"github.com/evcorehq/ocpp16types"
 	"github.com/evcorehq/octaneadapters/control"
 	"github.com/evcorehq/octaneadapters/evtivity"
+	"github.com/evcorehq/octaneadapters/internal/testutil"
 )
 
 const (
@@ -156,8 +156,7 @@ func newTarget(
 		bodies: map[string]string{}, calls: nil,
 		mu: sync.Mutex{},
 	}
-	server := httptest.NewServer(csms)
-	t.Cleanup(server.Close)
+	server := testutil.NewServer(t, csms)
 
 	return targetAt(t, server.Client(), server.URL+"/"), csms
 }

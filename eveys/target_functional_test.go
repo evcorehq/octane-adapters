@@ -16,6 +16,7 @@ import (
 	"github.com/evcorehq/ocpp16types"
 	"github.com/evcorehq/octaneadapters/control"
 	"github.com/evcorehq/octaneadapters/eveys"
+	"github.com/evcorehq/octaneadapters/internal/testutil"
 )
 
 const (
@@ -50,7 +51,7 @@ func newTarget(
 ) *eveys.Target {
 	t.Helper()
 
-	server := httptest.NewServer(http.HandlerFunc(
+	server := testutil.NewServer(t, http.HandlerFunc(
 		func(writer http.ResponseWriter, req *http.Request) {
 			if req.Method == http.MethodDelete &&
 				strings.Contains(req.URL.Path, stationID) {
@@ -61,7 +62,6 @@ func newTarget(
 
 			handler(writer, req)
 		}))
-	t.Cleanup(server.Close)
 
 	target, err := eveys.New(eveys.Config{
 		HTTPClient: server.Client(), CommandDone: done, URL: server.URL + "/",

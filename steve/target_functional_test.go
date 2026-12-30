@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strconv"
 	"strings"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/evcorehq/ocpp16types"
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/testutil"
 	"github.com/evcorehq/octaneadapters/steve"
 )
 
@@ -322,8 +322,7 @@ func start(t *testing.T) (*fakeSteve, steve.Config) {
 		mu: sync.Mutex{},
 	}
 
-	server := httptest.NewServer(fake)
-	t.Cleanup(server.Close)
+	server := testutil.NewServer(t, fake)
 
 	return fake, steve.Config{
 		HTTPClient: server.Client(), URL: server.URL + "/steve/",

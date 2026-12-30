@@ -7,7 +7,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
@@ -17,6 +16,7 @@ import (
 	"github.com/evcorehq/ocpp16types"
 	"github.com/evcorehq/octaneadapters/codetics"
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/testutil"
 )
 
 const (
@@ -97,8 +97,7 @@ func newTarget(
 ) *codetics.Target {
 	t.Helper()
 
-	server := httptest.NewServer(csms)
-	t.Cleanup(server.Close)
+	server := testutil.NewServer(t, csms)
 
 	cfg := codetics.Config{
 		HTTPClient:  server.Client(),
