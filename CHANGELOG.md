@@ -47,8 +47,9 @@ with the section names of Conventional Changelog. The project follows
   `station_tls_accepted`.
 - The control contract refuses more requests that are not valid, with HTTP 400: a
   body with text after its JSON value, a member that is `null`, an id token with
-  an empty `type`, and a payment without an `evseId`. It also refuses `GetCertificateChainStatus` as a
-  command, because the station sends that message (OCPP 2.1, use case M07).
+  an empty `type`, and a payment without an `evseId`. It also refuses
+  `GetCertificateChainStatus` as a command, because the station sends that
+  message (OCPP 2.1, use case M07).
 - An adapter answers `not_supported` for more fields that its CSMS has no place
   for. Before, it left them out:
   - SteVe: unknown fields of SendLocalList, SetChargingProfile,
