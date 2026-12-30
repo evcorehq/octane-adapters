@@ -1,6 +1,7 @@
 package control
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
@@ -315,28 +316,23 @@ func readObject(
 	return body, true
 }
 
-// errTrailingData is the answer to a body with more than one JSON value.
-var errTrailingData = errors.New("unexpected data after the JSON value")
-
 // errNotObject is the answer to a body that is JSON null instead of an object.
 var errNotObject = errors.New("must be a JSON object")
 
-// readJSON decodes the request body into dst and refuses fields that
-// dst does not define. On failure it writes the 400 answer and returns
-// false.
-func readJSON(writer http.ResponseWriter, req *http.Request, dst any) bool {
-	decoder := json.NewDecoder(
-		http.MaxBytesReader(writer, req.Body, maxBodyBytes))
-	decoder.DisallowUnknownFields()
+// errNull is the answer to a member that is JSON null. No member of the
+// contract allows it: a request leaves out a member without a value.
+var errNull = errors.New("must not be null")
 
-	err := decoder.Decode(dst)
-	if err == nil {
-		_, end := decoder.Token()
-		if !errors.Is(end, io.EOF) {
-			err = errTrailingData
-		}
+// readJSON decodes the request body into dst and refuses fields that
+// dst does not define, and fields that are null. On failure it writes the 400
+// answer and returns false.
+func readJSON(writer http.ResponseWriter, req *http.Request, dst any) bool {
+	body, ok := readObject(writer, req)
+	if !ok {
+		return false
 	}
 
+	err := decodeStrict(body, dst)
 	if err != nil {
 		writeError(writer, http.StatusBadRequest, codeInvalidRequest,
 			"body: "+err.Error())
@@ -345,6 +341,27 @@ func readJSON(writer http.ResponseWriter, req *http.Request, dst any) bool {
 	}
 
 	return true
+}
+
+func decodeStrict(body []byte, dst any) error {
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+
+	err := decoder.Decode(dst)
+	if err != nil {
+		return err //nolint:wrapcheck // the caller names the body
+	}
+
+	var members map[string]json.RawMessage
+
+	_ = json.Unmarshal(body, &members) // the body is an object by now
+	for member, value := range members {
+		if string(value) == "null" {
+			return fmt.Errorf("%s: %w", member, errNull)
+		}
+	}
+
+	return nil
 }
 
 // writeResult writes the success status, or the error answer that err

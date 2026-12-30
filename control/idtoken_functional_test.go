@@ -113,6 +113,11 @@ func memberCases() map[string]tokenCase {
 			card, central + `,"groupIdToken":{"idToken":"G","type":"Central",` +
 				`"color":"red"}`, noVersion,
 		},
+		"group that is null": {
+			card, central + `,"groupIdToken":null`, noVersion,
+		},
+		"account that is null": {card, central + `,"account":null`, noVersion},
+		"parent that is null":  {card, `,"parentIdTag":null`, noVersion},
 		"group as a text":      {card, central + `,"groupId":"G"`, noVersion},
 		"account":              {card, central + account, only21},
 		"account without type": {card, account, noVersion},
