@@ -44,7 +44,7 @@ with the section names of Conventional Changelog. The project follows
   then sent 40 bytes, and OCPP 1.6 allows at most 20 (Security Whitepaper,
   A00.FR.205). That hid a fault of the server, which compares the digits and not
   the bytes. Two more stories now fail: `station_basicauth_accepted` and
-  `station_tls_accepted`.
+  `station_tls_accepted`, and its Octane Score is 536.
 - The control contract refuses more requests that are not valid, with HTTP 400: a
   body with text after its JSON value, a member that is `null`, an id token with
   an empty `type`, and a payment without an `evseId`. It also refuses

@@ -125,7 +125,7 @@ all stories that count. A CSMS that speaks only OCPP 1.6 reaches 212 at most.
 | Codetics OCPP | 984 | 79/79 | 226/226 | 291/305 |
 | EVtivity | 908 | 77/79 | 215/226 | 273/305 |
 | CitrineOS | 794 | 58/79 | 222/226 | 244/305 |
-| EV Supervision Lite | 542 | 77/79 | 215/226 | - |
+| EV Supervision Lite | 536 | 75/79 | 215/226 | - |
 | SteVe | 211 | 77/79 | - | - |
 | Eveys | 188 | 71/79 | - | - |
 | OCPP CS | 146 | 55/79 | 27/226 | - |
@@ -142,15 +142,14 @@ Measured on 2026-12-29 with the setup above. Six things differ from a run of
   did not.
 - CitrineOS ran with Octane from the branch that became commit `826eb5f`. The
   other CSMSs ran with the older commit `cfe07eb`, whose stations do not report
-  their charging profiles by themselves. Codetics OCPP, EVtivity, EV Supervision
-  Lite, SteVe and Eveys ran once more with the new one, and lost no other story.
+  their charging profiles by themselves. Codetics OCPP, EVtivity, SteVe and Eveys
+  ran once more with the new one, and lost no other story.
 - The story `transaction_remotestop_rejected` changed after these runs, so only
   that story ran again, three times on each CSMS. They all pass it.
 - The three runs of a CSMS ran at the same time (`RIG_PARALLEL=1`).
-- The adapter of EV Supervision Lite converted the password of OCPP 1.6 once more,
-  which hid a fault of the server. A new run loses two more stories,
-  `station_basicauth_accepted` and `station_tls_accepted`: the server compares
-  the hexadecimal digits of the password, not the bytes that they stand for.
+- EV Supervision Lite ran again on 2026-12-30, with Octane at commit `8d5a2f2`.
+  Before, its adapter converted the password of OCPP 1.6 once more. That hid a
+  fault of the server, and the score was 542.
 
 The lists below say what each lost story is about. When nothing else is said, the
 reason is in the CSMS.
@@ -294,9 +293,10 @@ reason is in the CSMS.
 
 ### EV Supervision Lite
 
-- OCPP 1.6, 1 story (`station_password_update_accepted`): after a change of the
-  password, it expects the text of the hexadecimal digits, not the bytes that
-  they stand for.
+- OCPP 1.6, 3 stories (`station_basicauth_accepted`,
+  `station_password_update_accepted`, `station_tls_accepted`): it expects the
+  text of the hexadecimal digits of the password, not the bytes that they stand
+  for.
 - OCPP 1.6, 1 story (`station_securityprofile_upgrade_accepted`): it still
   accepts a station with its old security profile after an upgrade.
 - OCPP 2.0.1, 2 stories (`cacertificate_install_moroot`,
