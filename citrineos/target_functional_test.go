@@ -18,6 +18,7 @@ import (
 	"github.com/evcorehq/ocpp16types"
 	"github.com/evcorehq/octaneadapters/citrineos"
 	"github.com/evcorehq/octaneadapters/control"
+	"github.com/evcorehq/octaneadapters/internal/testutil"
 )
 
 const (
@@ -253,15 +254,6 @@ func TestStationVersionAfterRestart(t *testing.T) {
 	}
 }
 
-// RoundTrip answers without a network, so that a test in a bubble of synctest
-// sees who waits.
-func (f *fakeCitrine) RoundTrip(req *http.Request) (*http.Response, error) {
-	recorder := httptest.NewRecorder()
-	f.ServeHTTP(recorder, req)
-
-	return recorder.Result(), nil
-}
-
 // holdFirstUpdate keeps the answer to the first update of a station until
 // release is closed.
 func (f *fakeCitrine) holdFirstUpdate(release chan struct{}) {
@@ -293,10 +285,7 @@ func TestStationVersionConcurrent(t *testing.T) {
 		release := make(chan struct{})
 		fake.holdFirstUpdate(release)
 
-		client := &http.Client{
-			Transport: fake, CheckRedirect: nil, Jar: nil, Timeout: notSet,
-		}
-		target := targetWith(t, client, "http://csms")
+		target := targetWith(t, testutil.Client(fake), testutil.CSMSURL)
 		register := func(ctx context.Context, station control.Station) {
 			err := target.RegisterStation(ctx, stationID, station)
 			if !errors.Is(err, ctx.Err()) {

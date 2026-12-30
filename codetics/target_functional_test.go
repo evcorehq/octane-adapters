@@ -100,10 +100,21 @@ func newTarget(
 	server := httptest.NewServer(csms)
 	t.Cleanup(server.Close)
 
+	return targetAt(t, server.Client(), server.URL+"/", change)
+}
+
+func targetAt(
+	t *testing.T,
+	client *http.Client,
+	address string,
+	change func(*codetics.Config),
+) *codetics.Target {
+	t.Helper()
+
 	cfg := codetics.Config{
-		HTTPClient:  server.Client(),
+		HTTPClient:  client,
 		CommandDone: func(string, string, error) {},
-		APIURL:      server.URL + "/",
+		APIURL:      address,
 		APIToken:    apiToken,
 		CostMode:    "",
 	}

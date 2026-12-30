@@ -8,6 +8,15 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Bug Fixes
+
+- `make test-fuzz` opens no network connections. Before, some fuzz targets opened
+  thousands in a second. On macOS no free port was left, and `make test-fuzz` failed
+  with "can't assign requested address".
+- `make test-fuzz` tries 20,000 inputs for each target, not as many as fit in 5
+  seconds. With a time, Go sometimes fails with "context deadline exceeded" although
+  no input failed.
+
 ## [v0.6.0] - 2026-12-30
 
 Use this version with Octane v0.6.0 or later. The adapters refuse the id tokens and

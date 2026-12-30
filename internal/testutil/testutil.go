@@ -1,4 +1,4 @@
-// Package testutil has what the tests of the programs in cmd share.
+// Package testutil has what the tests of the adapters and their programs share.
 package testutil
 
 import (

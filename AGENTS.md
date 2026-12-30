@@ -76,7 +76,7 @@ the coverage floor `COVER_FLOOR`.
 | `make test-coverage` | Every level under `-race`, each package held to its floor (`COVER_FLOOR` in the `Makefile`; `cmd/*` 50%) |
 | `make test-coverage-html` | The coverage report, in `reports/coverage.html` |
 | `make test-example` | The `Example` functions |
-| `make test-fuzz` | Each fuzz target for `FUZZ_TIME` (default 5s) |
+| `make test-fuzz` | Each fuzz target for `FUZZ_TIME` (default `20000x`, inputs) |
 | `make test-bench` | Benchmarks, saved to `reports/bench.txt` |
 | `make test-scripts` | The bats tests of the shell scripts (`scripts/*.bats`) |
 | `make lint` | golangci-lint, go vet (also with `GOARCH=386`) and the test-levels check. It fails on any finding |
