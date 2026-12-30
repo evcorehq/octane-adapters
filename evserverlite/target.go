@@ -105,7 +105,8 @@ func (t *Target) RegisterStation(
 
 // RegisterStationPassword creates the station anew, so nothing of an earlier
 // one is left. The server makes a password for each station. It is returned
-// when the station must have one.
+// when the station must have one: 20 bytes in hexadecimal digits, which is the
+// form of both versions of OCPP.
 //
 // The server compares the commonName of a client certificate with the identity
 // of the station, so the serial number and the organization have no place.
@@ -145,7 +146,7 @@ func (t *Target) RegisterStationPassword(
 		return "", err
 	}
 
-	return passwordForm(station.OCPPVersion, secret), nil
+	return secret, nil
 }
 
 // SetBootNotification sets the boot policy of the station. The server answers

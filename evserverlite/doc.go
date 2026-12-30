@@ -7,7 +7,10 @@
 //
 //   - Register a station: /api/v1/stations, and the path /security below it
 //     for the security profile. The server makes the password of a station
-//     itself, so RegisterStation returns that one. The BootNotification of the
+//     itself, so RegisterStation returns that one. In OCPP 1.6 the server
+//     wrongly compares its hexadecimal digits with the password in the
+//     connection request, not the bytes that they stand for. So it refuses a
+//     station that follows the specification. The BootNotification of the
 //     station is Accepted. The server must run with
 //     OCPP_ALLOW_UNAUTHENTICATED=true, or it refuses a station without a
 //     password.

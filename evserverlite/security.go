@@ -2,7 +2,6 @@ package evserverlite
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -345,16 +344,6 @@ func asksForCertificate(payload json.RawMessage) bool {
 	err := decode(payload, &request)
 
 	return err == nil && request.Message == "SignChargePointCertificate"
-}
-
-// passwordForm returns the password of the server in the form of the contract:
-// hexadecimal for OCPP 1.6, the text itself for OCPP 2.0.1.
-func passwordForm(version, secret string) string {
-	if version == control.Version16 {
-		return hex.EncodeToString([]byte(secret))
-	}
-
-	return secret
 }
 
 // decode reads a payload of the contract.
