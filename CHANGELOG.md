@@ -8,6 +8,11 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Features
+
+- The server certificates of the rig also have the name `host.docker.internal`, so
+  a station in a container of its own can connect with TLS.
+
 ### Bug Fixes
 
 - `make test-fuzz` opens no network connections. Before, some fuzz targets opened
