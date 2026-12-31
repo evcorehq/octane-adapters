@@ -66,11 +66,13 @@ cat ca.pem signing-ca.pem >client-ca.pem
 # The commonName is the host name of the CSMS, and organizationName is
 # set (requirements A00.FR.509 and A00.FR.510). The lab has the same certificate,
 # also when it plays the VAT service of the European Commission.
+# A station outside the network of the rig reaches a published port as
+# host.docker.internal.
 cat >server.ext <<'EXTENSIONS'
 basicConstraints=critical,CA:FALSE
 keyUsage=critical,digitalSignature,keyEncipherment
 extendedKeyUsage=serverAuth
-subjectAltName=DNS:csms,DNS:lab,DNS:ec.europa.eu
+subjectAltName=DNS:csms,DNS:lab,DNS:ec.europa.eu,DNS:host.docker.internal
 EXTENSIONS
 
 # The commonName is the serial number of the station, and the organizationName is
