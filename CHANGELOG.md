@@ -26,6 +26,8 @@ with the section names of Conventional Changelog. The project follows
 
 - `CONTRIBUTING.md` says when the module path needs the major version, such as
   `/v2`.
+- The testing guide names PostgreSQL 16, the oldest version that EVCore supports,
+  in place of 19.
 
 ### Build System
 
